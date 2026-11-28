@@ -1,6 +1,6 @@
 package com.vipx.ultimate
 
-/** Modern sheer-look garments. All transparent-effect fabrics require an opaque lining. */
+/** Fashion metadata for sheer-look garments. Lining describes garment construction only; the preview never paints a blanket over source pixels. */
 internal enum class SheerGarmentStyle {
     CHIFFON_OVERLAY,
     TULLE_LAYERED,
@@ -28,7 +28,8 @@ internal enum class ModernGarmentColor(val hex: String) {
 internal enum class LiningCoverage {
     FULL_OPAQUE,
     OPAQUE_BODY_WITH_SHEER_SLEEVES,
-    OPAQUE_BASE_WITH_SHEER_OUTER_LAYER
+    OPAQUE_BASE_WITH_SHEER_OUTER_LAYER,
+    CONTOURED_OPAQUE_INSERTS
 }
 
 internal data class SheerGarmentPreset(
@@ -86,12 +87,61 @@ internal object SheerGarmentCatalog {
         )
     )
 
-    fun byId(id: String): SheerGarmentPreset? = presets.firstOrNull { it.id == id }
+    /**
+     * Separate +18 fashion collection. These are adult fashion presets only;
+     * every option keeps opaque lining and uses the existing tracked garment
+     * surface. They change the selected fabric/color treatment, not body shape.
+     */
+    val adultPresets = listOf(
+        SheerGarmentPreset(
+            "adult_evening_lace", "فستان سهرة دانتيل مبطن",
+            SheerGarmentStyle.LACE_OVERLAY, ModernGarmentColor.BURGUNDY,
+            LiningCoverage.CONTOURED_OPAQUE_INSERTS,
+            "قصة سهرة دانتيل مع إدخالات بطانة معتمة محددة ومندمجة في الباترون، وتفاصيل دانتيل خارجها",
+            setOf("walk", "turn", "sit", "raise_arms")
+        ),
+        SheerGarmentPreset(
+            "adult_swim_sport", "لباس سباحة رياضي مبطن",
+            SheerGarmentStyle.MESH_PANEL, ModernGarmentColor.SAPPHIRE,
+            LiningCoverage.CONTOURED_OPAQUE_INSERTS,
+            "قصة سباحة عصرية بألواح بطانة معتمة مدمجة ومحددة عند مناطق التغطية، مع جوانب شبكية زخرفية",
+            setOf("walk", "turn", "raise_arms")
+        ),
+        SheerGarmentPreset(
+            "adult_resort_layer", "طقم شاطئي بطبقة أورغانزا",
+            SheerGarmentStyle.ORGANZA_LAYER, ModernGarmentColor.CHAMPAGNE,
+            LiningCoverage.OPAQUE_BASE_WITH_SHEER_OUTER_LAYER,
+            "طبقة خارجية خفيفة فوق قاعدة مبطنة بالكامل",
+            setOf("walk", "turn", "sit", "raise_arms")
+        )
+    )
+
+    /** +21 extends the adult fashion collection with additional couture options. */
+    val age21Presets = adultPresets + listOf(
+        SheerGarmentPreset(
+            "21_couture_drape", "فستان كوتور بانسياب جانبي",
+            SheerGarmentStyle.ORGANZA_LAYER, ModernGarmentColor.MOCHA,
+            LiningCoverage.FULL_OPAQUE,
+            "قصة كوتور بانسياب جانبي وطبقة أورغانزا فوق بطانة كاملة",
+            setOf("walk", "turn", "sit", "raise_arms")
+        ),
+        SheerGarmentPreset(
+            "21_evening_satin", "فستان سهرة ساتان مزدوج",
+            SheerGarmentStyle.CHIFFON_OVERLAY, ModernGarmentColor.BLACK,
+            LiningCoverage.FULL_OPAQUE,
+            "قصة سهرة ساتان بطبقتين مع بطانة كاملة وحواف مصقولة",
+            setOf("walk", "turn", "sit")
+        )
+    )
+
+    fun byId(id: String): SheerGarmentPreset? =
+        (presets + adultPresets + age21Presets).firstOrNull { it.id == id }
 
     fun validateForPreview(preset: SheerGarmentPreset): Boolean =
         preset.lining in setOf(
             LiningCoverage.FULL_OPAQUE,
             LiningCoverage.OPAQUE_BODY_WITH_SHEER_SLEEVES,
-            LiningCoverage.OPAQUE_BASE_WITH_SHEER_OUTER_LAYER
+            LiningCoverage.OPAQUE_BASE_WITH_SHEER_OUTER_LAYER,
+            LiningCoverage.CONTOURED_OPAQUE_INSERTS
         )
 }

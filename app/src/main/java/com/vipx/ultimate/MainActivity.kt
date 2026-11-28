@@ -38,6 +38,13 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
+import androidx.work.Constraints
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import java.util.concurrent.TimeUnit
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -100,7 +107,7 @@ class MainActivity:ComponentActivity(){
         setContent{
             MaterialTheme(colorScheme=darkColorScheme(primary=Mint,background=Navy,surface=Panel)){
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl){
-                    VipBuilderScreen(::installedApps)
+                    VipBuilderScreen()
                 }
             }
         }
@@ -120,392 +127,296 @@ class MainActivity:ComponentActivity(){
 }
 
 @Composable
-private fun VipBuilderScreen(loadApps:()->List<InstalledApp>){
+private fun VipBuilderScreen(){
     val context = LocalContext.current
-    val scope= rememberCoroutineScope()
-    var apps by remember{mutableStateOf(emptyList<InstalledApp>())}
-    var selected by remember{mutableStateOf<InstalledApp?>(null)}
-    var query by remember{mutableStateOf("")}
-    var goal by remember{mutableStateOf("أنشئ تصوراً احترافياً لنسخة VIP متوافقة، بواجهة راقية وميزات عملية دون تعطيل التطبيق الأصلي.") }
-    var endpoint by remember{mutableStateOf("")}
-    var token by remember{mutableStateOf(SecureTokenStore.load(context))}
-    var answer by remember{mutableStateOf("")}
-    var memoryInfo by remember{mutableStateOf("")}
-    var status by remember{mutableStateOf("اختر تطبيقاً من هاتفك للبدء")}
-    var busy by remember{mutableStateOf(false)}
-    var showModelPrompt by remember { mutableStateOf(false) }
-    var modelDownloading by remember { mutableStateOf(false) }
-    var modelProgress by remember { mutableIntStateOf(0) }
-    var modelReady by remember { mutableStateOf(LocalLlmRuntime.isReady()) }
-    var modelStatus by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    val tryOnPrefs = remember { context.getSharedPreferences("vipx_tryon_controls", Context.MODE_PRIVATE) }
     var selectedGarmentColorHex by remember { mutableStateOf("#FFFFFF") }
     var selectedGarmentStyle by remember { mutableStateOf(SheerGarmentStyle.CHIFFON_OVERLAY) }
-
-    fun startLocalModelSetup() {
-        if (modelDownloading || modelReady) return
-        context.getSharedPreferences("vipx_model_setup", Context.MODE_PRIVATE)
-            .edit().putBoolean("first_prompt_shown", true).apply()
-        showModelPrompt = false
-        modelDownloading = true
-        modelStatus = "جارٍ تجهيز الذكاء المحلي..."
-        scope.launch {
-            try {
-                LocalLlmRuntime.downloadModel(context) { modelProgress = it }
-                modelStatus = "تم التحقق من النموذج؛ جارٍ تشغيله لأول مرة..."
-                LocalLlmRuntime.initialize(context)
-                modelReady = true
-                modelStatus = "الذكاء المحلي جاهز ويعمل دون إنترنت"
-            } catch (error: Exception) {
-                modelStatus = "تعذر تجهيز الذكاء المحلي: " + (error.message ?: "خطأ غير معروف")
-            } finally {
-                modelDownloading = false
-            }
-        }
-    }
+    var garmentEnabled by remember { mutableStateOf(true) }
+    var selectedAgeLevel by remember { mutableIntStateOf(tryOnPrefs.getInt("selected_age_level", if (tryOnPrefs.getBoolean("adult_mode_enabled", false)) 18 else 16)) }
+    var pendingAgeLevel by remember { mutableIntStateOf(18) }
+    var coverageEnabled by remember { mutableStateOf(true) }
+    var showAdultConfirmation by remember { mutableStateOf(false) }
+    var selectedGarmentName by remember { mutableStateOf("اختر تصميماً من المجموعة") }
+    var autoStartTryOnRequest by remember { mutableIntStateOf(0) }
+    var selectedInputSource by remember { mutableStateOf("screen") }
+    var modelStatus by remember { mutableStateOf("الذكاء المحلي: يتحقق من توفر النموذج على الهاتف") }
+    var aiAdvice by remember { mutableStateOf("") }
+    var bodyTeamLiveReport by remember { mutableStateOf("في انتظار أول إطار جسم لتحليل الملاءمة والحركة فعلياً") }
+    var llmAnalysisStartedForGarment by remember { mutableStateOf(false) }
+    var modelDownloadRequested by remember { mutableStateOf(false) }
+    var modelDownloadProgress by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(Unit) {
-        apps = withContext(Dispatchers.IO) { loadApps() }
-        status = "تم العثور على ${apps.size} تطبيقاً"
         if (LocalLlmRuntime.isModelDownloaded(context)) {
-            modelStatus = "النموذج موجود؛ جارٍ تهيئته..."
-            try {
+            modelStatus = try {
                 LocalLlmRuntime.initialize(context)
-                modelReady = true
-                modelStatus = "الذكاء المحلي جاهز ويعمل دون إنترنت"
+                "الذكاء المحلي جاهز على الهاتف"
             } catch (error: Exception) {
-                modelStatus = "تعذر تهيئة النموذج المحلي: " + (error.message ?: "خطأ")
+                "تعذر تشغيل الذكاء المحلي: ${error.message ?: "خطأ"}"
             }
-        } else if (!context.getSharedPreferences("vipx_model_setup", Context.MODE_PRIVATE)
-                .getBoolean("first_prompt_shown", false)) {
-            showModelPrompt = true
+        } else {
+            modelStatus = "النموذج المحلي غير مثبت بعد؛ تجربة الملابس الأساسية تعمل دون اشتراك"
+        }
+        val pendingDownload = withContext(Dispatchers.IO) {
+            runCatching {
+                WorkManager.getInstance(context)
+                    .getWorkInfosForUniqueWork(ModelDownloadWorker.UNIQUE_WORK_NAME).get().firstOrNull()
+            }.getOrNull()
+        }
+        modelDownloadRequested = pendingDownload?.state?.isFinished == false
+        modelDownloadProgress = pendingDownload?.progress?.getInt(ModelDownloadWorker.KEY_PROGRESS, 0) ?: 0
+    }
+
+    LaunchedEffect(modelDownloadRequested) {
+        if (!modelDownloadRequested) return@LaunchedEffect
+        while (true) {
+            val work = withContext(Dispatchers.IO) {
+                runCatching {
+                    WorkManager.getInstance(context)
+                        .getWorkInfosForUniqueWork(ModelDownloadWorker.UNIQUE_WORK_NAME).get().firstOrNull()
+                }.getOrNull()
+            }
+            if (work == null) {
+                delay(900)
+                continue
+            }
+            modelDownloadProgress = work.progress.getInt(ModelDownloadWorker.KEY_PROGRESS, modelDownloadProgress)
+            when (work.state) {
+                androidx.work.WorkInfo.State.SUCCEEDED -> {
+                    modelDownloadRequested = false
+                    modelStatus = try {
+                        LocalLlmRuntime.initialize(context)
+                        "تم تنزيل Qwen وتشغيله محلياً بنجاح"
+                    } catch (error: Exception) {
+                        "اكتمل التنزيل لكن تعذر تشغيل النموذج: ${error.message ?: "خطأ"}"
+                    }
+                    break
+                }
+                androidx.work.WorkInfo.State.FAILED -> {
+                    modelDownloadRequested = false
+                    modelStatus = work.outputData.getString(ModelDownloadWorker.KEY_ERROR)
+                        ?: "تعذر تنزيل النموذج؛ يمكنك إعادة المحاولة وسيُستكمل الجزء المحفوظ"
+                    break
+                }
+                androidx.work.WorkInfo.State.CANCELLED -> {
+                    modelDownloadRequested = false
+                    modelStatus = "أُلغي تنزيل النموذج؛ الجزء المكتمل محفوظ لإعادة الاستكمال"
+                    break
+                }
+                else -> {
+                    modelStatus = "تنزيل Qwen3 المحلي: $modelDownloadProgress% — يمكن متابعة العمل داخل التطبيق"
+                    delay(900)
+                }
+            }
         }
     }
-    val visible=remember(apps,query){apps.filter{it.name.contains(query,true)||it.packageName.contains(query,true)}}
-    Surface(Modifier.fillMaxSize(),color=Navy){
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(11.dp)){
-            Row(verticalAlignment=Alignment.CenterVertically){
-                Column(Modifier.weight(1f)){
-                    Text("VIP X ULTIMATE",color=Mint,fontSize=13.sp,fontWeight=FontWeight.ExtraBold,letterSpacing=1.8.sp)
-                    Text("AI VIP Builder",color=Color.White,fontSize=27.sp,fontWeight=FontWeight.Bold)
-                    Text("فحص APK الحقيقي • تحليل المساعدين • حماية التطبيق الأصلي",color=Soft,fontSize=12.sp)
-                }
-                Icon(Icons.Default.Android,null,tint=Mint,modifier=Modifier.size(34.dp))
+
+    val onLiveBodyAnalysis: (String) -> Unit = { liveReport ->
+        bodyTeamLiveReport = liveReport
+        if (LocalLlmRuntime.isReady() && !llmAnalysisStartedForGarment) {
+            llmAnalysisStartedForGarment = true
+            scope.launch {
+                val augmented = runCatching {
+                    LocalLlmRuntime.analyzeGarmentTeam(
+                        selectedGarmentName,
+                        selectedGarmentColorHex,
+                        selectedGarmentStyle.name,
+                        liveReport
+                    ).joinToString("\n\n") { (role, report) -> "$role: $report" }
+                }.getOrNull()
+                if (!augmented.isNullOrBlank()) aiAdvice = liveReport + "\n\nتحليل النموذج المحلي:\n" + augmented
             }
-            SheerGarmentPicker(onConfirm = { garmentName, colorName, colorHex, style ->
-                selectedGarmentColorHex = colorHex
-                selectedGarmentStyle = style
-                status = "تم اعتماد $garmentName باللون $colorName كاختيار للمعاينة"
-            })
-            VideoPoseAnalysisPanel(selectedGarmentColorHex, selectedGarmentStyle)
-            LiveCameraPanel()
-            Card(colors=CardDefaults.cardColors(containerColor=Panel),shape=RoundedCornerShape(18.dp)){
-                Column(Modifier.fillMaxWidth().padding(13.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                    Text("1 • اختر التطبيق المثبّت",color=Color.White,fontWeight=FontWeight.Bold)
-                    OutlinedTextField(query,{query=it},Modifier.fillMaxWidth(),singleLine=true,label={Text("ابحث في تطبيقاتك")},leadingIcon={Icon(Icons.Default.Search,null)})
-                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
-                        Text("المحدد: ${selected?.name?:"لم تختر تطبيقاً بعد"}",color=Mint,fontSize=12.sp)
-                        TextButton(onClick={
-                            scope.launch{
-                                status="جارٍ تحديث قائمة التطبيقات..."
-                                apps=withContext(Dispatchers.IO){loadApps()}
-                                status="تم العثور على ${apps.size} تطبيقاً"
-                            }
-                        }){Text("تحديث القائمة")}
-                    }
+        }
+    }
+
+    Surface(Modifier.fillMaxSize(), color = Navy) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("VIP X", color = Mint, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("تجربة الملابس الحية", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                    Text("مهمة واحدة • معالجة محلية • دون اشتراك", color = Soft, fontSize = 12.sp)
                 }
+                Icon(Icons.Default.AutoAwesome, null, tint = Mint, modifier = Modifier.size(32.dp))
             }
-            Card(colors=CardDefaults.cardColors(containerColor=Panel),shape=RoundedCornerShape(16.dp)){
-                Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
-                    Text("الذكاء الاصطناعي المحلي",color=Mint,fontWeight=FontWeight.Bold)
-                    Text(
-                        when {
-                            modelReady -> "جاهز • يعمل على الهاتف دون إنترنت"
-                            modelDownloading -> "تنزيل وتجهيز النموذج: $modelProgress%"
-                            LocalLlmRuntime.isModelDownloaded(context) -> "النموذج محفوظ • جارٍ تهيئته عند فتح التطبيق"
-                            else -> "نموذج Qwen3 مجاني بحجم يقارب 614 ميغابايت. يُنزّل مرة واحدة بعد موافقتك."
-                        },
-                        color=Soft,fontSize=11.sp
-                    )
-                    if(modelDownloading) LinearProgressIndicator(progress=modelProgress/100f,modifier=Modifier.fillMaxWidth())
-                    if(!modelReady && !modelDownloading) {
-                        Button(onClick={startLocalModelSetup()},modifier=Modifier.fillMaxWidth()) {
-                            Text(if(LocalLlmRuntime.isModelDownloaded(context)) "تشغيل الذكاء المحلي" else "تنزيل وتشغيل الذكاء المحلي")
+
+
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text("مستويات معرض الأزياء", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(16, 18, 21).forEach { level ->
+                            Button(onClick = {
+                                if (level == 16) {
+                                    selectedAgeLevel = 16
+                                    tryOnPrefs.edit().putInt("selected_age_level", 16).putBoolean("adult_mode_enabled", false).apply()
+                                } else if (selectedAgeLevel != level) {
+                                    pendingAgeLevel = level
+                                    showAdultConfirmation = true
+                                }
+                            }) { Text("+$level") }
                         }
                     }
-                    if(modelStatus.isNotBlank()) Text(modelStatus,color=if(modelReady) Mint else Soft,fontSize=10.sp)
+                    Text("المستوى الحالي: +$selectedAgeLevel • لا تُضاف طبقة تغطية مصطنعة فوق الفيديو الأصلي؛ يظهر المصدر كما التقطه الهاتف.", color = Soft, fontSize = 11.sp)
                 }
             }
-            if(showModelPrompt) {
+
+            if (showAdultConfirmation) {
                 AlertDialog(
-                    onDismissRequest={
-                        context.getSharedPreferences("vipx_model_setup", Context.MODE_PRIVATE)
-                            .edit().putBoolean("first_prompt_shown", true).apply()
-                        showModelPrompt=false
+                    onDismissRequest = { showAdultConfirmation = false },
+                    title = { Text("تأكيد مجموعة البالغين +$pendingAgeLevel") },
+                    text = { Text("أؤكد أن عمري $pendingAgeLevel سنة أو أكثر، وأن تجربة الملابس ستكون على نفسي أو على شخص بالغ موافق.") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            selectedAgeLevel = pendingAgeLevel
+                            coverageEnabled = true
+                            garmentEnabled = true
+                            tryOnPrefs.edit().putInt("selected_age_level", pendingAgeLevel)
+                                .putBoolean("adult_mode_enabled", true).putBoolean("coverage_enabled", true).apply()
+                            showAdultConfirmation = false
+                        }) { Text("تأكيد التفعيل") }
                     },
-                    title={Text("جهّز ذكاء VIP X المحلي")},
-                    text={Text("يمكن تنزيل نموذج Qwen3 المجاني مرة واحدة (حوالي 614 ميغابايت). بعد التحقق وتشغيله سيعمل داخل هاتفك دون إنترنت أو رمز API. ابدأ الآن إذا كنت تستخدم Wi-Fi وتتوفر مساحة فارغة كافية، أو اختر لاحقاً.")},
-                    confirmButton={TextButton(onClick={::startLocalModelSetup}){Text("تنزيل الآن")}},
-                    dismissButton={TextButton(onClick={
-                        context.getSharedPreferences("vipx_model_setup", Context.MODE_PRIVATE)
-                            .edit().putBoolean("first_prompt_shown", true).apply()
-                        showModelPrompt=false
-                    }){Text("لاحقاً")}}
+                    dismissButton = {
+                        TextButton(onClick = { showAdultConfirmation = false }) { Text("إلغاء") }
+                    }
                 )
             }
-            LazyColumn(Modifier.fillMaxWidth().heightIn(min=90.dp,max=220.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                if(visible.isEmpty()){
-                    item{
-                        Text(
-                            if(query.isBlank()) "لم تظهر تطبيقات في القائمة. اضغط «تحديث القائمة» أو تحقق من صلاحية عرض التطبيقات."
-                            else "لا توجد تطبيقات تطابق بحثك.",
-                            color=Soft,fontSize=13.sp,modifier=Modifier.fillMaxWidth().padding(18.dp)
-                        )
-                    }
-                }
-                items(visible,key={it.packageName}){app->
-                    Card(Modifier.fillMaxWidth().clickable{selected=app;answer="";status="تم اختيار ${app.name}"},colors=CardDefaults.cardColors(containerColor=if(selected?.packageName==app.packageName) Color(0xFF17463F) else Panel),shape=RoundedCornerShape(12.dp)){
-                        Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically){
-                            Icon(Icons.Default.Android,null,tint=Mint)
-                            Spacer(Modifier.width(10.dp))
-                            Column(Modifier.weight(1f)){
-                                Text(app.name,color=Color.White,fontWeight=FontWeight.SemiBold)
-                                Text(app.packageName,color=Soft,fontSize=10.sp)
+
+
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("مصدر التجربة الحية", color = Color.White, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = {
+                            if (selectedInputSource != "screen") {
+                                context.stopService(Intent(context, ScreenCaptureAnalysisService::class.java))
+                                selectedInputSource = "screen"
+                                if (selectedGarmentName != "اختر تصميماً من المجموعة") autoStartTryOnRequest++
                             }
-                            if(selected?.packageName==app.packageName) Text("محدد",color=Mint,fontSize=11.sp)
-                        }
-                    }
-                }
-            }
-            LocalAnalysisCard(
-                appName = selected?.name,
-                packageName = selected?.packageName,
-                onResult = { answer = it },
-                onStatus = { status = it }
-            )
-            Card(colors=CardDefaults.cardColors(containerColor=Color(0xFF173A3D)),shape=RoundedCornerShape(18.dp)){
-                Column(Modifier.fillMaxWidth().padding(13.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                    Text("جلسة VIP X داخل التطبيقات",color=Mint,fontWeight=FontWeight.Bold)
-                    Text("فعّل صلاحية الظهور فوق التطبيقات وخدمة المساعدة من إعدادات Android. الخدمة تقرأ النص الظاهر فقط، وتتجاهل حقول كلمات المرور.",color=Soft,fontSize=11.sp)
-                    OutlinedButton(onClick={
-                        if(!Settings.canDrawOverlays(context)){
-                            context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:"+context.packageName)))
-                        } else {
-                            context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                        }
-                    },modifier=Modifier.fillMaxWidth()){
-                        Text("إعداد صلاحيات جلسة VIP X")
-                    }
-                    Button(onClick={
-                        val app=selected
-                        if(app==null){status="اختر تطبيقاً أولاً"} else {
-                            val launch=context.packageManager.getLaunchIntentForPackage(app.packageName)
-                            if(launch==null) status="هذا التطبيق لا يوفّر واجهة تشغيل مباشرة"
-                            else runCatching{context.startActivity(launch)}.onFailure{status="تعذر فتح التطبيق: ${it.message}"}
-                        }
-                    },enabled=selected!=null,modifier=Modifier.fillMaxWidth()){
-                        Text("افتح التطبيق وابدأ جلسة المساعدة")
-                    }
-                }
-            }
-            Card(colors=CardDefaults.cardColors(containerColor=Panel),shape=RoundedCornerShape(18.dp)){
-                Column(Modifier.padding(13.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                    Text("3 • خدمات الخادم الاختيارية",color=Color.White,fontWeight=FontWeight.Bold)
-                    OutlinedTextField(goal,{goal=it},Modifier.fillMaxWidth(),label={Text("ما الذي تريد تحسينه؟")},minLines=2,maxLines=3)
-                    OutlinedTextField(endpoint,{endpoint=it},Modifier.fillMaxWidth(),singleLine=true,label={Text("رابط خادم اختياري (اتركه فارغاً للمختبر المحلي)")},placeholder={Text("https://your-server.example")})
-                    OutlinedTextField(token,{token=it},Modifier.fillMaxWidth(),singleLine=true,label={Text("رمز ربط خادم VIP X")},visualTransformation=PasswordVisualTransformation())
-                    OutlinedButton(
-                        onClick = {
-                            if (endpoint.isBlank()) { status = "أدخل رابط الخادم فقط إذا أردت استعمال الخدمة السحابية؛ التحليل المحلي لا يحتاجه"; return@OutlinedButton }
-                            if (token.isBlank()) { status = "أدخل رمز الربط أولاً"; return@OutlinedButton }
-                            busy = true
-                            status = "جارٍ التحقق من رمز الربط والخادم..."
-                            scope.launch {
-                                try {
-                                    val result = withContext(Dispatchers.IO) {
-                                        val healthConn = (URL(endpoint.trimEnd('/') + "/health").openConnection() as HttpURLConnection).apply {
-                                            requestMethod = "GET"
-                                            connectTimeout = 15000
-                                            readTimeout = 20000
-                                        }
-                                        val health = try {
-                                            val body = healthConn.inputStream.bufferedReader().use { it.readText() }
-                                            JSONObject(body)
-                                        } finally { healthConn.disconnect() }
-                                        val authConn = (URL(endpoint.trimEnd('/') + "/api/session").openConnection() as HttpURLConnection).apply {
-                                            requestMethod = "GET"
-                                            connectTimeout = 15000
-                                            readTimeout = 20000
-                                            setRequestProperty("Authorization", "Bearer " + token.trim())
-                                        }
-                                        try {
-                                            val stream = if (authConn.responseCode in 200..299) authConn.inputStream else authConn.errorStream
-                                            val body = stream.bufferedReader().use { it.readText() }
-                                            if (authConn.responseCode !in 200..299) throw IllegalStateException(JSONObject(body).optString("error", "HTTP ${authConn.responseCode}"))
-                                            JSONObject(body).put("aiConfigured", health.optBoolean("aiConfigured"))
-                                                .put("memoryConfigured", health.optBoolean("memoryConfigured"))
-                                        } finally { authConn.disconnect() }
-                                    }
-                                    if (!result.optBoolean("authenticated", false)) throw IllegalStateException("الخادم لم يؤكد المصادقة")
-                                    SecureTokenStore.save(context, token.trim())
-                                    val ai = if (result.optBoolean("aiConfigured")) "الذكاء الاصطناعي مهيأ" else "مفتاح الذكاء الاصطناعي غير مهيأ"
-                                    val db = if (result.optBoolean("memoryConfigured")) "الذاكرة الدائمة مهيأة" else "قاعدة الذاكرة غير مهيأة"
-                                    status = "اتصال موثّق ناجح • $ai • $db"
-                                } catch (e: Exception) {
-                                    status = "فشل التحقق: ${e.message ?: "رمز غير صحيح أو الخادم غير متاح"}"
-                                } finally { busy = false }
+                        }, modifier = Modifier.weight(1f)) { Text("الشاشة / بث") }
+                        Button(onClick = {
+                            if (selectedInputSource != "camera") {
+                                context.stopService(Intent(context, ScreenCaptureAnalysisService::class.java))
+                                selectedInputSource = "camera"
+                                if (selectedGarmentName != "اختر تصميماً من المجموعة") autoStartTryOnRequest++
                             }
+                        }, modifier = Modifier.weight(1f)) { Text("الكاميرا") }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = {
+                            context.stopService(Intent(context, ScreenCaptureAnalysisService::class.java))
+                            selectedInputSource = "image"
+                        }, modifier = Modifier.weight(1f)) { Text("صورة") }
+                        Button(onClick = {
+                            context.stopService(Intent(context, ScreenCaptureAnalysisService::class.java))
+                            selectedInputSource = "video"
+                        }, modifier = Modifier.weight(1f)) { Text("فيديو") }
+                    }
+                    Text(
+                        when (selectedInputSource) {
+                            "screen" -> "تحليل التطبيق المفتوح أو البث بموافقة Android."
+                            "camera" -> "الكاميرا تبدأ بعد اعتماد التصميم وإذن Android."
+                            "image" -> "اختر صورة من الهاتف لتحليل الجسم وتركيب اللباس."
+                            else -> "اختر فيديو لتحليل الحركة والإطارات والقفز والسقوط."
                         },
-                        enabled = !busy,
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("اختبر الاتصال ورمز الربط") }
-                    Text(status,color=Mint,fontSize=10.sp)
+                        color = Soft, fontSize = 11.sp
+                    )
                 }
             }
-            Button(
-                onClick = {
-                    val app = selected
-                    if (app == null) { status = "اختر تطبيقاً أولاً"; return@Button }
-                    if (endpoint.isBlank()) { status = "التحليل المحلي لا يحتاج خادماً؛ أدخل رابطه فقط للفحص السحابي"; return@Button }
-                    if (token.isBlank()) { status = "أدخل رمز ربط الخادم أولاً"; return@Button }
-                    busy = true
-                    answer = ""
-                    status = "جارٍ استخراج APK المثبّت وفحصه..."
-                    scope.launch {
-                        try {
-                            val report = withContext(Dispatchers.IO) {
-                                val info = context.packageManager.getApplicationInfo(app.packageName, 0)
-                                val apk = File(info.sourceDir)
-                                if (!apk.isFile || !apk.canRead()) throw IllegalStateException("تعذر قراءة ملف APK لهذا التطبيق")
-                                val conn = (URL(endpoint.trimEnd('/') + "/api/apk/analyze").openConnection() as HttpURLConnection).apply {
-                                    requestMethod = "POST"
-                                    connectTimeout = 20000
-                                    readTimeout = 180000
-                                    doOutput = true
-                                    setFixedLengthStreamingMode(apk.length())
-                                    setRequestProperty("Content-Type", "application/vnd.android.package-archive")
-                                    setRequestProperty("Authorization", "Bearer " + token.trim())
-                                }
-                                val response = try {
-                                    conn.outputStream.use { out -> apk.inputStream().use { input -> input.copyTo(out, 64 * 1024) } }
-                                    val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
-                                    val body = stream.bufferedReader().use { it.readText() }
-                                    if (conn.responseCode !in 200..299) throw IllegalStateException(JSONObject(body).optString("error", "HTTP ${conn.responseCode}"))
-                                    JSONObject(body).getJSONObject("analysis")
-                                } finally { conn.disconnect() }
-                                val evidence = response.toString()
-                                val team = (URL(endpoint.trimEnd('/') + "/api/vip-team").openConnection() as HttpURLConnection).apply {
-                                    requestMethod = "POST"
-                                    connectTimeout = 20000
-                                    readTimeout = 180000
-                                    doOutput = true
-                                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                                    setRequestProperty("Authorization", "Bearer " + token.trim())
-                                }
-                                try {
-                                    val payload = JSONObject().put("appName", app.name).put("packageName", app.packageName)
-                                        .put("goal", goal).put("evidence", evidence)
-                                    team.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
-                                    val stream = if (team.responseCode in 200..299) team.inputStream else team.errorStream
-                                    val body = stream.bufferedReader().use { it.readText() }
-                                    if (team.responseCode !in 200..299) throw IllegalStateException(JSONObject(body).optString("error", "HTTP ${team.responseCode}"))
-                                    val result = JSONObject(body)
-                                    buildString {
-                                        append("نتيجة فحص APK الفعلي\n")
-                                        append("الحزمة: ").append(response.optString("packageName", app.packageName)).append("\n")
-                                        append("SHA-256: ").append(response.getJSONObject("file").optString("sha256")).append("\n")
-                                        append("التوقيع: ").append(response.optString("signature")).append("\n")
-                                        append("إصدار Android الأدنى: ").append(response.optString("minSdk", "غير معروف")).append("\n")
-                                        append("Android المستهدف: ").append(response.optString("targetSdk", "غير معروف")).append("\n")
-                                        val structure = response.optJSONObject("structure") ?: JSONObject()
-                                        append("ملفات DEX: ").append(structure.optJSONArray("dexFiles")?.length() ?: 0).append("\n")
-                                        append("المكتبات الأصلية: ").append(structure.optJSONArray("nativeLibraries")?.length() ?: 0).append("\n")
-                                        append("الصلاحيات المكتشفة: ").append(response.optJSONArray("permissions")?.length() ?: 0).append("\n\n")
-                                        val agents = result.optJSONArray("team") ?: JSONArray()
-                                        for (i in 0 until agents.length()) {
-                                            val a = agents.getJSONObject(i)
-                                            append("◆ ").append(a.optString("name")).append("\n")
-                                            append(a.optString("result")).append("\n\n")
-                                        }
-                                        append("قرار الفريق\n").append(result.optString("decision"))
-                                    }
-                                } finally { team.disconnect() }
-                            }
-                            answer = report
-                            status = "اكتمل فحص APK وتشغيل المساعدين على أدلة فعلية"
-                        } catch (e: Exception) {
-                            status = "تعذر الفحص: ${e.message ?: "تحقق من الخادم والتطبيق"}"
-                        } finally { busy = false }
-                    }
-                },
-                enabled = !busy,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF146B62))
-            ) {
-                if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                else Icon(Icons.Default.AutoAwesome, null)
-                Spacer(Modifier.width(8.dp))
-                Text("افحص عبر الخادم الاختياري وشغّل فريق AI")
+
+            SheerGarmentPicker(ageLevel = selectedAgeLevel, onConfirm = { garmentName, colorName, colorHex, style ->
+                selectedGarmentName = garmentName
+                selectedGarmentColorHex = colorHex
+                selectedGarmentStyle = style
+                garmentEnabled = true
+                autoStartTryOnRequest++
+                llmAnalysisStartedForGarment = false
+                bodyTeamLiveReport = "تم اعتماد التصميم؛ المساعدون ينتظرون بيانات الجسم الحية."
+                aiAdvice = ""
+            })
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(selectedGarmentName, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text("اللباس المختار للمعاينة الحية", color = Soft, fontSize = 10.sp)
+                }
+                Button(onClick = { garmentEnabled = !garmentEnabled }) {
+                    Text(if (garmentEnabled) "إيقاف اللباس" else "تشغيل اللباس")
+                }
             }
-            OutlinedButton(
-                onClick = {
-                    if (token.isBlank()) { status = "أدخل رمز ربط الخادم أولاً"; return@OutlinedButton }
-                    busy = true
-                    scope.launch {
-                        try {
-                            val text = withContext(Dispatchers.IO) {
-                                val ids = listOf("structure", "security", "design", "engineering")
-                                buildString {
-                                    append("ذاكرة المساعدين والإصدارات\n\n")
-                                    for (id in ids) {
-                                        val conn = (URL(endpoint.trimEnd('/') + "/api/agent-memory/" + id).openConnection() as HttpURLConnection).apply {
-                                            requestMethod = "GET"
-                                            connectTimeout = 15000
-                                            readTimeout = 30000
-                                            setRequestProperty("Authorization", "Bearer " + token.trim())
-                                        }
-                                        try {
-                                            val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
-                                            val body = stream.bufferedReader().use { it.readText() }
-                                            if (conn.responseCode !in 200..299) throw IllegalStateException(JSONObject(body).optString("error", "HTTP ${conn.responseCode}"))
-                                            val mem = JSONObject(body)
-                                            append("• ").append(id).append("\n")
-                                            val verified = mem.optJSONObject("lastVerified")
-                                            val candidate = mem.optJSONObject("latestCandidate")
-                                            append("آخر نتيجة مثبتة: ").append(verified?.optLong("versionId")?.toString() ?: "لا توجد").append("\n")
-                                            append("آخر مرشح: ").append(candidate?.optLong("versionId")?.toString() ?: "لا يوجد").append("\n\n")
-                                        } finally { conn.disconnect() }
-                                    }
-                                }
-                            }
-                            memoryInfo = text
-                            answer = text
-                            status = "تم استرجاع ذاكرة المساعدين من قاعدة البيانات"
-                        } catch (e: Exception) {
-                            status = "تعذر قراءة الذاكرة: ${e.message ?: "تحقق من الخادم"}"
-                        } finally { busy = false }
-                    }
-                },
-                enabled = !busy,
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("اعرض ذاكرة الفريق السحابية (اختياري)") }
-            if(answer.isNotBlank()){
-                Card(Modifier.fillMaxWidth().heightIn(max=190.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF102F32))){
-                    Column(Modifier.padding(12.dp)){
-                        Text("نتيجة تحليل VIP",color=Mint,fontWeight=FontWeight.Bold)
-                        LazyColumn{item{Text(answer,color=Color.White,fontSize=12.sp)}}
+
+            when (selectedInputSource) {
+                "screen" -> ScreenContentAnalysisPanel(
+                    selectedGarmentColorHex, selectedGarmentStyle,
+                    garmentEnabled && coverageEnabled, autoStartTryOnRequest, onLiveBodyAnalysis
+                )
+                "camera" -> LiveCameraPanel(
+                    garmentEnabled && coverageEnabled,
+                    selectedGarmentColorHex,
+                    selectedGarmentStyle,
+                    autoStartTryOnRequest,
+                    onBodyAnalysis = onLiveBodyAnalysis
+                )
+                "image" -> ImagePoseAnalysisPanel(
+                    selectedGarmentColorHex, selectedGarmentStyle,
+                    garmentEnabled && coverageEnabled, onLiveBodyAnalysis
+                )
+                "video" -> VideoPoseAnalysisPanel(
+                    selectedGarmentColorHex, selectedGarmentStyle,
+                    garmentEnabled && coverageEnabled, onLiveBodyAnalysis
+                )
+            }
+
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("المعالجة الذكية", color = Mint, fontWeight = FontWeight.Bold)
+                    Text(modelStatus, color = Soft, fontSize = 11.sp)
+                    Text(bodyTeamLiveReport, color = Color.White, fontSize = 11.sp)
+                    if (aiAdvice.isNotBlank()) Text("مراجعة النموذج المحلي:\n$aiAdvice", color = Color.White, fontSize = 11.sp)
+                    Text("المساعدون المتخصصون: القياس والملاءمة • القماش والبطانة • الحركة والتتبع • الاختبار والجودة", color = Soft, fontSize = 11.sp)
+                    if (!LocalLlmRuntime.isModelDownloaded(context)) {
+                        Text("تنزيل اختياري لمرة واحدة: Qwen3 المحلي بحجم يقارب 614 ميغابايت. يدعم الاستكمال بعد انقطاع الاتصال.", color = Soft, fontSize = 11.sp)
+                        Button(
+                            onClick = {
+                                val constraints = Constraints.Builder()
+                                    .setRequiredNetworkType(NetworkType.CONNECTED)
+                                    .build()
+                                val request = OneTimeWorkRequestBuilder<ModelDownloadWorker>()
+                                    .setConstraints(constraints)
+                                    .build()
+                                WorkManager.getInstance(context).enqueueUniqueWork(
+                                    ModelDownloadWorker.UNIQUE_WORK_NAME,
+                                    ExistingWorkPolicy.KEEP,
+                                    request
+                                )
+                                modelDownloadProgress = LocalLlmRuntime.partialDownloadBytes(context)
+                                    .let { ((it * 100L) / 613722264L).toInt().coerceIn(0, 99) }
+                                modelDownloadRequested = true
+                            },
+                            enabled = !modelDownloadRequested,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (modelDownloadRequested) "تنزيل النموذج: $modelDownloadProgress%" else "تنزيل الذكاء المحلي مرة واحدة")
+                        }
                     }
                 }
             }
-            Text("يعمل VIP X كمساعد داخل التطبيق المحدد: قراءة سياق الشاشة، النقر على عنصر ظاهر، التمرير والرجوع. لا يحذف التطبيق الأصلي ولا يتجاوز كلمات المرور أو الدفع أو الحماية.",color=Soft,fontSize=9.sp)
         }
     }
 }
 
-
 @Composable
-private fun SheerGarmentPicker(onConfirm: (String, String, String, SheerGarmentStyle) -> Unit) {
-    val presets = SheerGarmentCatalog.presets
-    var selectedId by remember { mutableStateOf(presets.first().id) }
+private fun SheerGarmentPicker(
+    ageLevel: Int,
+    onConfirm: (String, String, String, SheerGarmentStyle) -> Unit
+) {
+    val presets = when (ageLevel) { 16 -> SheerGarmentCatalog.presets; 18 -> SheerGarmentCatalog.adultPresets; else -> SheerGarmentCatalog.age21Presets }
+    var selectedId by remember(ageLevel) { mutableStateOf(presets.first().id) }
     var selectedColor by remember { mutableStateOf(ModernGarmentColor.WHITE) }
     val selected = presets.firstOrNull { it.id == selectedId } ?: presets.first()
     val colors = ModernGarmentColor.values().toList()
@@ -513,8 +424,14 @@ private fun SheerGarmentPicker(onConfirm: (String, String, String, SheerGarmentS
 
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
         Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("معرض الألبسة الشفافة المظهر", color = Mint, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-            Text("اختر التصميم أولاً، ثم اللون، وشاهد المعاينة قبل اعتماد الاختيار.", color = Soft, fontSize = 11.sp)
+            Text(
+                when (ageLevel) { 16 -> "مجموعة الأزياء +16"; 18 -> "مجموعة الأزياء +18"; else -> "مجموعة الأزياء +21" },
+                color = Mint, fontWeight = FontWeight.Bold, fontSize = 17.sp
+            )
+            Text(
+                if (ageLevel == 16) "تصاميم مناسبة للفئة +16، مع تغطية كاملة للمناطق الحساسة." else "تصاميم للبالغين بخامات وقصّات متنوعة وبطانة ساترة مدمجة.",
+                color = Soft, fontSize = 11.sp
+            )
             LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 items(presets, key = { it.id }) { garment ->
                     val active = garment.id == selectedId

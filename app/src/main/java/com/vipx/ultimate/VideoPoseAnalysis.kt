@@ -55,7 +55,8 @@ internal data class VideoPoseReport(
     val maxContourChangePercent: Float,
     val maxLocalBandChangePercent: Float,
     val samplingIntervalMs: Long,
-    val previewFrames: List<Bitmap>
+    val previewFrames: List<Bitmap>,
+    val bodyTeamReport: String
 )
 
 internal object VideoPoseSampling {
@@ -220,6 +221,62 @@ internal object GarmentOverlayRenderer {
                 canvas.drawPath(panel,seam); canvas.drawPath(torso,seam)
             }
         }
+        // Fabric micro-texture: clipped to the garment so details never spill onto the source frame.
+        val textureSave = canvas.save()
+        canvas.clipPath(torso)
+        val texture = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
+            color = AndroidColor.argb(72, 255, 255, 255)
+            style = AndroidPaint.Style.STROKE
+            strokeWidth = (width / 520f).coerceAtLeast(0.8f)
+            strokeCap = AndroidPaint.Cap.ROUND
+        }
+        val shadowThread = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
+            color = AndroidColor.argb(42, 0, 0, 0)
+            style = AndroidPaint.Style.STROKE
+            strokeWidth = (width / 650f).coerceAtLeast(0.7f)
+        }
+        when (garmentStyle) {
+            SheerGarmentStyle.CHIFFON_OVERLAY, SheerGarmentStyle.ORGANZA_LAYER -> {
+                for (foldIndex in 1..7) {
+                    val fraction = foldIndex / 8f
+                    val fold = AndroidPath().apply {
+                        moveTo(x(0) + shoulderSpan * fraction * .10f, y(0) + 2f)
+                        cubicTo(
+                            x(0) + shoulderSpan * (fraction + .10f), y(0) + shoulderSpan * .30f,
+                            x(1) - shoulderSpan * (fraction + .08f), hemY - shoulderSpan * .18f,
+                            x(0) + shoulderSpan * fraction, hemY
+                        )
+                    }
+                    canvas.drawPath(fold, shadowThread)
+                    canvas.drawPath(fold, texture)
+                }
+            }
+            SheerGarmentStyle.LACE_OVERLAY -> {
+                val radius = (shoulderSpan / 95f).coerceAtLeast(1f)
+                for (row in 0..13) {
+                    val yy = y(0) + (hemY - y(0)) * (row / 14f)
+                    for (column in 0..11) {
+                        val xx = x(0) + shoulderSpan * (column / 12f)
+                        canvas.drawCircle(xx, yy, radius, texture)
+                        if (column < 11 && row < 13) {
+                            canvas.drawLine(xx, yy, xx + shoulderSpan / 12f, yy + (hemY - y(0)) / 14f, texture)
+                            canvas.drawLine(xx + shoulderSpan / 12f, yy, xx, yy + (hemY - y(0)) / 14f, texture)
+                        }
+                    }
+                }
+            }
+            SheerGarmentStyle.TULLE_LAYERED, SheerGarmentStyle.MESH_PANEL -> {
+                val step = (shoulderSpan / 15f).coerceAtLeast(3f)
+                var offset = -shoulderSpan
+                while (offset < shoulderSpan * 1.8f) {
+                    canvas.drawLine(x(0) + offset, y(0), x(0) + offset + shoulderSpan, hemY, texture)
+                    canvas.drawLine(x(0) + offset + shoulderSpan, y(0), x(0) + offset, hemY, shadowThread)
+                    offset += step
+                }
+            }
+        }
+        canvas.restoreToCount(textureSave)
+        canvas.drawPath(torso,seam)
         canvas.drawPath(leftSleeve,seam)
         canvas.drawPath(rightSleeve,seam)
         return output
@@ -261,6 +318,8 @@ internal object VideoPoseAnalyzer {
             var previousGarmentMesh: GarmentOverlayMesh? = null
             val previewFrames = ArrayList<Bitmap>(5)
             val imageOcclusionTracker = OcclusionAwarePoseTracker()
+            val motionEventTracker = PoseMotionEventTracker()
+            var latestBodyTeamReport = ""
             val worldOcclusionTracker = OcclusionAwarePoseTracker()
             val previewTargets = (0..4).map { target -> ((count - 1) * target / 4f).toInt() }.toSet()
             var sampled = 0
@@ -295,6 +354,12 @@ internal object VideoPoseAnalyzer {
                         worldOcclusionTracker.reset()
                     }
                     if (frame != null) {
+                        val rig = if (frame.hasReliablePose()) MediaPipeWorldRigAdapter.from(frame) else null
+                        val motionState = rig?.let { motionEventTracker.update(it) }
+                        if (rig != null && motionState != null) {
+                            latestBodyTeamReport = BodyAwareGarmentTeam.analyze(frame, rig, garmentStyle, motionState)
+                                .joinToString("\n") { (role, report) -> "$role: $report" }
+                        }
                         val motion = PoseMotionAnalyzer.analyze(frame)
                         if (motion != null) {
                             postureFrames++
@@ -323,7 +388,7 @@ internal object VideoPoseAnalyzer {
                 }
                 onProgress(((index + 1) * 100 / count).coerceIn(0, 100))
             }
-            return VideoPoseReport(duration, sampled, reliable, masks, overlayReady, postureFrames, maxTorsoLean, maxShoulderTilt, maxHipTilt, maxLeftElbow, maxRightElbow, maxForwardBackBend, surfaceComparedFrames, maxContourChange, maxLocalBandChange, interval, previewFrames)
+            return VideoPoseReport(duration, sampled, reliable, masks, overlayReady, postureFrames, maxTorsoLean, maxShoulderTilt, maxHipTilt, maxLeftElbow, maxRightElbow, maxForwardBackBend, surfaceComparedFrames, maxContourChange, maxLocalBandChange, interval, previewFrames, latestBodyTeamReport)
         } finally {
             tracker?.close()
             retriever.release()
@@ -332,7 +397,7 @@ internal object VideoPoseAnalyzer {
 }
 
 @Composable
-internal fun VideoPoseAnalysisPanel(selectedColorHex: String, selectedStyle: SheerGarmentStyle) {
+internal fun VideoPoseAnalysisPanel(selectedColorHex: String, selectedStyle: SheerGarmentStyle, garmentEnabled: Boolean, onBodyAnalysis: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -355,6 +420,7 @@ internal fun VideoPoseAnalysisPanel(selectedColorHex: String, selectedStyle: She
                         }
                     }
                     report = result
+                    if (result.bodyTeamReport.isNotBlank()) onBodyAnalysis(result.bodyTeamReport)
                     status = if (result.reliablePoseFrames > 0) {
                         "اكتمل تتبع الحركة الأولي"
                     } else {
@@ -412,7 +478,8 @@ internal fun VideoPoseAnalysisPanel(selectedColorHex: String, selectedStyle: She
                 Text("أقصى ثني للمرفق الأيسر/الأيمن: ${result.maxLeftElbowFlexionDegrees.toInt()}° / ${result.maxRightElbowFlexionDegrees.toInt()}°", color = Color.White)
                 result.maxForwardBackBendDegrees?.let { Text("مؤشر انحناء أمامي/خلفي تقريبي: ${it.toInt()}°", color = Color.White) }
                 Text("الفاصل بين اللقطات: ${result.samplingIntervalMs} مللي ثانية", color = Color.White)
-                if (result.previewFrames.isNotEmpty()) {
+                if (result.bodyTeamReport.isNotBlank()) Text(result.bodyTeamReport, color = Color.White)
+                if (garmentEnabled && result.previewFrames.isNotEmpty()) {
                     Text("لقطات متتابعة للّباس فوق إطارات مختلفة من الفيديو", color = Color(0xFF43E0C6))
                     Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
                         result.previewFrames.forEachIndexed { index, preview ->
@@ -428,6 +495,7 @@ internal fun VideoPoseAnalysisPanel(selectedColorHex: String, selectedStyle: She
                         }
                     }
                 }
+                if (!garmentEnabled) Text("تحليل الفيديو يعمل؛ شغّل زر تركيب الملابس لإظهار طبقة اللباس في اللقطات.", color = Color(0xFFA8B9CA))
                 Text(
                     "تحليل القناع يقارن حدود الجسم الظاهرة في الصورة على شرائح نسبية؛ قد تتأثر النتائج بالملابس والاحتجاب والمنظور ولا تمثل محيطات حقيقية بالسنتيمتر. زوايا المفاصل مؤشرات وضعية وليست قياسات طبية. اللقطات المعروضة عينات متباعدة من الفيديو وليست فيديو نهائياً متحركاً؛ لا تزال المحاكاة بحاجة إلى ربط القماش بكل إطار وتصدير فيديو.",
                     color = Color(0xFFFFD18A)

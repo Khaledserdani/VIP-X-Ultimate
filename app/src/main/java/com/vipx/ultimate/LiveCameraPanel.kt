@@ -1,19 +1,18 @@
 package com.vipx.ultimate
 
 import android.Manifest
-import android.content.Context
 import android.content.pm.PackageManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
-import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
-import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -35,15 +35,21 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 /**
- * User-started, on-device CameraX preview and pose inference.
- * Frames remain in memory and are discarded immediately after analysis.
+ * User-started CameraX analysis. The exact same world-rig adapter, 3D scene
+ * builder, cloth runtime and GLES preview are used by the screen-analysis path.
+ * Frames are processed in memory and discarded immediately.
  */
 @Composable
-internal fun LiveCameraPanel() {
+internal fun LiveCameraPanel(
+    garmentEnabled: Boolean,
+    garmentColorHex: String,
+    garmentStyle: SheerGarmentStyle,
+    autoStartRequest: Int,
+    onBodyAnalysis: (String) -> Unit
+) {
     val context = LocalContext.current
     val activity = context as? ComponentActivity
     var permissionGranted by remember {
@@ -52,11 +58,27 @@ internal fun LiveCameraPanel() {
     var running by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("الكاميرا متوقفة. شغّلها عند رغبتك.") }
     var detected by remember { mutableStateOf(false) }
+    var meshVertices by remember { mutableStateOf<FloatArray?>(null) }
+    var meshTriangles by remember { mutableStateOf<IntArray?>(null) }
+    var liningTriangles by remember { mutableStateOf<IntArray?>(null) }
+    var outerTriangles by remember { mutableStateOf<IntArray?>(null) }
+    var occluderTriangles by remember { mutableStateOf<IntArray?>(null) }
     val permissionRequest = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         permissionGranted = granted
         if (granted) running = true else status = "لم تمنح إذن الكاميرا."
+    }
+
+    LaunchedEffect(autoStartRequest) {
+        if (autoStartRequest > 0 && !running) {
+            if (!permissionGranted) {
+                status = "نطلب إذن الكاميرا من Android لبدء التجربة"
+                permissionRequest.launch(Manifest.permission.CAMERA)
+            } else {
+                running = true
+            }
+        }
     }
 
     Card(
@@ -68,25 +90,53 @@ internal fun LiveCameraPanel() {
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text("الكاميرا المباشرة • تحليل محلي", color = Color(0xFF43E0C6))
-            Text("يبدأ التحليل فقط بعد ضغطك ومنح إذن الكاميرا. لا نحفظ الإطارات ولا نرفعها.", color = Color(0xFFA8B9CA))
-            Button(
-                onClick = {
-                    if (!permissionGranted) permissionRequest.launch(Manifest.permission.CAMERA)
-                    else running = !running
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(if (running) "إيقاف الكاميرا" else "تشغيل الكاميرا وتحليل الجسم")
+            Text("يبدأ التحليل بعد اعتماد التصميم ومنح إذن الكاميرا. لا نحفظ الإطارات ولا نرفعها.", color = Color(0xFFA8B9CA))
+            if (running) {
+                Button(
+                    onClick = {
+                        running = false
+                        detected = false
+                        meshVertices = null
+                        meshTriangles = null
+                        liningTriangles = null
+                        outerTriangles = null
+                        occluderTriangles = null
+                        status = "تم إيقاف الكاميرا والتحليل."
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("إيقاف التجربة الحية") }
             }
             if (running && activity != null) {
-                CameraXLivePreview(
+                Box(Modifier.fillMaxWidth().height(300.dp)) {
+                    CameraXLivePreview(
                     activity = activity,
+                    modifier = Modifier.matchParentSize(),
+                    garmentColorHex = garmentColorHex,
+                    garmentStyle = garmentStyle,
                     onStatus = { status = it },
-                    onDetection = { detected = it }
-                )
+                    onDetection = { detected = it },
+                    onBodyAnalysis = onBodyAnalysis,
+                    onGeometry = { vertices, triangles, lining, outer, occluders ->
+                        meshVertices = vertices
+                        meshTriangles = triangles
+                        liningTriangles = lining
+                        outerTriangles = outer
+                        occluderTriangles = occluders
+                    }
+                    )
+                    if (garmentEnabled && meshVertices != null && meshTriangles != null) {
+                        Vipx3DPreview(
+                            meshVertices, meshTriangles, garmentColorHex, garmentStyle,
+                            liningIndices = liningTriangles,
+                            outerIndices = outerTriangles,
+                            occluderIndices = occluderTriangles,
+                            modifier = Modifier.matchParentSize()
+                        )
+                    }
+                }
             }
             Text(status, color = Color.White)
-            if (detected) Text("تم رصد وضعية جسم • 33 نقطة هيكلية محتملة", color = Color(0xFF43E0C6))
+            if (detected) Text("تم رصد وضعية الجسم • اللباس مثبت فوق صورة الكاميرا ويتحرك مع الجسم", color = Color(0xFF43E0C6))
         }
     }
 }
@@ -94,8 +144,13 @@ internal fun LiveCameraPanel() {
 @Composable
 private fun CameraXLivePreview(
     activity: ComponentActivity,
+    modifier: Modifier = Modifier,
+    garmentColorHex: String,
+    garmentStyle: SheerGarmentStyle,
     onStatus: (String) -> Unit,
-    onDetection: (Boolean) -> Unit
+    onDetection: (Boolean) -> Unit,
+    onBodyAnalysis: (String) -> Unit,
+    onGeometry: (FloatArray?, IntArray?, IntArray?, IntArray?, IntArray?) -> Unit
 ) {
     val context = activity.applicationContext
     val previewView = remember { PreviewView(activity).apply {
@@ -103,16 +158,37 @@ private fun CameraXLivePreview(
         implementationMode = PreviewView.ImplementationMode.COMPATIBLE
     } }
     val cameraExecutor = remember { Executors.newSingleThreadExecutor() }
+    val latestGarmentStyle by rememberUpdatedState(garmentStyle)
+    val latestBodyAnalysisCallback by rememberUpdatedState(onBodyAnalysis)
+    val clothRuntime = remember { Vipx3DClothRuntime() }
+    val motionTracker = remember { PoseMotionEventTracker() }
     val processor = remember {
         LiveFrameProcessor(
             context = context,
             onFrame = { frame ->
+                val rig = frame?.let { MediaPipeWorldRigAdapter.from(it) }
+                val motion = rig?.let { motionTracker.update(it) }
+                val bodyReport = if (frame != null && rig != null && motion != null) {
+                    BodyAwareGarmentTeam.analyze(frame, rig, latestGarmentStyle, motion)
+                        .joinToString("\n") { (role, report) -> "$role: $report" }
+                } else ""
+                val geometry = if (rig != null) runCatching {
+                    val scene = Vipx3DSceneBuilder.build(rig)
+                    val occluders = scene.bodyCollisionMeshes.map { it.copy(sourceBone = "occluder-" + it.sourceBone) }
+                    val cloth = clothRuntime.update(rig, motion?.event ?: BodyMotionEvent.UNKNOWN)
+                    Vipx3DGeometryPacker.pack(occluders + scene.garmentMeshes + cloth)
+                }.getOrNull() else null
                 activity.runOnUiThread {
-                    onDetection(frame?.hasReliablePose() == true)
-                    onStatus(
-                        if (frame?.hasReliablePose() == true) "الكاميرا تعمل • تم تتبع الجسم"
-                        else "الكاميرا تعمل • لم تُكتشف وضعية موثوقة في هذا الإطار"
-                    )
+                    val poseFound = rig != null
+                    onDetection(poseFound)
+                    if (bodyReport.isNotBlank()) latestBodyAnalysisCallback(bodyReport)
+                    if (!poseFound) {
+                        onStatus("الكاميرا تعمل • لم تُكتشف وضعية جسم موثوقة")
+                        onGeometry(null, null, null, null, null)
+                    } else {
+                        onStatus("الكاميرا تعمل • ${motion?.arabicLabel ?: "تتبع الجسم"} • تحديث اللباس ثلاثي الأبعاد")
+                        if (geometry != null) onGeometry(geometry.vertices, geometry.triangles, geometry.liningTriangles, geometry.outerTriangles, geometry.occluderTriangles)
+                    }
                 }
             },
             onError = { error ->
@@ -142,7 +218,6 @@ private fun CameraXLivePreview(
                     try {
                         val bitmap = image.toBitmap()
                         try {
-                            // CameraX timestamps are monotonic nanoseconds.
                             processor.submit(bitmap, image.imageInfo.timestamp / 1_000_000L)
                         } finally {
                             if (!bitmap.isRecycled) bitmap.recycle()
@@ -173,11 +248,13 @@ private fun CameraXLivePreview(
             runCatching { provider?.unbindAll() }
             cameraExecutor.shutdown()
             processor.close()
+            clothRuntime.reset()
+            motionTracker.reset()
         }
     }
 
     AndroidView(
         factory = { previewView },
-        modifier = Modifier.fillMaxWidth().height(300.dp)
+        modifier = modifier
     )
 }

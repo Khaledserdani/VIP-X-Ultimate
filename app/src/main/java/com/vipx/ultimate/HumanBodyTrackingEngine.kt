@@ -17,6 +17,12 @@ internal class HumanBodyTrackingEngine(
     modelAssetPath: String = "pose_landmarker_full.task"
 ) : AutoCloseable {
     private val landmarker: PoseLandmarker
+    // Lightweight temporal smoothing reduces landmark jitter between adjacent
+    // video frames without carrying a stale pose across a tracking interruption.
+    private var previousImagePoints: List<BodyLandmark>? = null
+    private var previousWorldPoints: List<BodyLandmark>? = null
+    private var previousTimestampMs: Long = -1L
+    private var previousSilhouette: PersonSilhouette? = null
 
     init {
         val base = BaseOptions.builder().setModelAssetPath(modelAssetPath).build()
@@ -35,9 +41,12 @@ internal class HumanBodyTrackingEngine(
     fun detect(bitmap: Bitmap, timestampMs: Long): TrackedBodyFrame? {
         require(timestampMs >= 0L)
         val result = landmarker.detectForVideo(BitmapImageBuilder(bitmap).build(), timestampMs)
-        val screen = result.landmarks().firstOrNull() ?: return null
+        val screen = result.landmarks().firstOrNull() ?: run {
+            resetTemporalSmoothing()
+            return null
+        }
         val world = result.worldLandmarks().firstOrNull()
-        val silhouette = result.segmentationMasks().orElse(emptyList()).firstOrNull()?.let { mask ->
+        val rawSilhouette = result.segmentationMasks().orElse(emptyList()).firstOrNull()?.let { mask ->
             val buffer = ByteBufferExtractor.extract(mask).asFloatBuffer()
             val values = FloatArray(buffer.remaining())
             buffer.get(values)
@@ -46,21 +55,93 @@ internal class HumanBodyTrackingEngine(
         val screenPoints = screen.mapIndexed { index, p ->
             BodyLandmark(index, p.x(), p.y(), p.z(), p.visibility().orElse(0.0f))
         }
-        val worldPoints = world?.mapIndexed { index, p ->
+        val rawWorldPoints = world?.mapIndexed { index, p ->
             BodyLandmark(index, p.x(), p.y(), p.z(), p.visibility().orElse(0.0f))
         } ?: emptyList()
+        val dt = if (previousTimestampMs >= 0L) timestampMs - previousTimestampMs else Long.MAX_VALUE
+        // Reset after a pause, timestamp discontinuity, or non-monotonic frame.
+        val canSmooth = dt in 1L..250L
+        val silhouette = smoothSilhouette(rawSilhouette, previousSilhouette, 0.68f.takeIf { canSmooth } ?: 1f)
+        previousSilhouette = silhouette
+        val smoothedImagePoints = smoothLandmarks(
+            current = screenPoints,
+            previous = previousImagePoints,
+            alpha = 0.68f.takeIf { canSmooth } ?: 1f
+        )
+        val worldPoints = smoothLandmarks(
+            current = rawWorldPoints,
+            previous = previousWorldPoints,
+            alpha = 0.68f.takeIf { canSmooth } ?: 1f
+        )
+        previousImagePoints = smoothedImagePoints
+        previousWorldPoints = worldPoints
+        previousTimestampMs = timestampMs
         return TrackedBodyFrame(
             timestampMs = timestampMs,
             imageWidth = bitmap.width,
             imageHeight = bitmap.height,
-            imageLandmarks = screenPoints,
+            imageLandmarks = smoothedImagePoints,
             worldLandmarks = worldPoints,
             segmentationMaskAvailable = silhouette != null,
             silhouette = silhouette
         )
     }
 
-    override fun close() = landmarker.close()
+    private fun smoothLandmarks(
+        current: List<BodyLandmark>,
+        previous: List<BodyLandmark>?,
+        alpha: Float
+    ): List<BodyLandmark> {
+        if (alpha >= 1f || previous == null || previous.size != current.size) return current
+        return current.mapIndexed { index, point ->
+            val old = previous[index]
+            // Do not blend across low-confidence points or different landmark identities.
+            if (point.index != old.index || point.confidence < 0.45f || old.confidence < 0.45f) {
+                point
+            } else {
+                val keep = 1f - alpha
+                point.copy(
+                    x = point.x * alpha + old.x * keep,
+                    y = point.y * alpha + old.y * keep,
+                    z = point.z * alpha + old.z * keep
+                )
+            }
+        }
+    }
+
+    private fun smoothSilhouette(
+        current: PersonSilhouette?,
+        previous: PersonSilhouette?,
+        alpha: Float
+    ): PersonSilhouette? {
+        if (current == null) return null
+        if (alpha >= 1f || previous == null ||
+            current.rowLeftEdges.size != previous.rowLeftEdges.size ||
+            current.rowRightEdges.size != previous.rowRightEdges.size) return current
+        val left = current.rowLeftEdges.indices.map { index ->
+            val now = current.rowLeftEdges[index]
+            val old = previous.rowLeftEdges[index]
+            if (now.isFinite() && old.isFinite()) now * alpha + old * (1f - alpha) else now
+        }
+        val right = current.rowRightEdges.indices.map { index ->
+            val now = current.rowRightEdges[index]
+            val old = previous.rowRightEdges[index]
+            if (now.isFinite() && old.isFinite()) now * alpha + old * (1f - alpha) else now
+        }
+        return current.copy(rowLeftEdges = left, rowRightEdges = right)
+    }
+
+    private fun resetTemporalSmoothing() {
+        previousImagePoints = null
+        previousWorldPoints = null
+        previousSilhouette = null
+        previousTimestampMs = -1L
+    }
+
+    override fun close() {
+        resetTemporalSmoothing()
+        landmarker.close()
+    }
 }
 
 internal enum class LandmarkSource { OBSERVED, TEMPORAL_PREDICTED, UNKNOWN }
