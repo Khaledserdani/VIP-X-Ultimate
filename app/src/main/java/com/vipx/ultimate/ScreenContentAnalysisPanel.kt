@@ -106,10 +106,10 @@ internal fun ScreenContentAnalysisPanel() {
             }
             OutlinedButton(
                 onClick = {
-                    context.startService(
-                        Intent(context, ScreenCaptureAnalysisService::class.java).apply {
-                            action = ScreenCaptureAnalysisService.ACTION_STOP
-                        }
+                    // Stop the already-running foreground service directly. Do not
+                    // start a background service merely to deliver a stop command.
+                    context.stopService(
+                        Intent(context, ScreenCaptureAnalysisService::class.java)
                     )
                     running = false
                     detected = false
