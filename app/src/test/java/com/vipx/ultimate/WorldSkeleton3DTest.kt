@@ -61,6 +61,29 @@ class WorldSkeleton3DTest {
         assertTrue(meshes.all { it.validate().isEmpty() && it.estimatedGeometry })
     }
 
+    @Test fun torsoAndGarmentAreSeparateClosedThreeDimensionalMeshes() {
+        val sections = listOf(
+            TorsoCrossSection3D(Vec3(0.0, -0.25, 0.0), 0.16, 0.11),
+            TorsoCrossSection3D(Vec3(0.0, 0.0, 0.0), 0.19, 0.12),
+            TorsoCrossSection3D(Vec3(0.0, 0.28, 0.0), 0.22, 0.13)
+        )
+        val body = BodyVolumeMeshBuilder3D.buildTorso(sections, 16)!!
+        val garment = BodyVolumeMeshBuilder3D.buildTorso(sections, 16, 0.018)!!
+        assertTrue(body.validate().isEmpty())
+        assertTrue(garment.validate().isEmpty())
+        assertEquals("torso", body.sourceBone)
+        assertEquals("garment-shell", garment.sourceBone)
+        assertTrue(body.vertices.zip(garment.vertices).all { (inner, outer) ->
+            outer.z.isFinite() && inner.z.isFinite()
+        })
+        assertTrue(garment.vertices.indices.any { i ->
+            val inner = body.vertices[i]
+            val outer = garment.vertices[i]
+            kotlin.math.abs(outer.x - inner.x) > 1e-6 ||
+                kotlin.math.abs(outer.z - inner.z) > 1e-6
+        })
+    }
+
     @Test fun rejectsInvalidGeometryParameters() {
         assertNull(BodyVolumeMeshBuilder3D.buildBone(
             Vec3(0.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0), 0.1, "zero"
