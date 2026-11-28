@@ -156,6 +156,25 @@ class PoseGarmentRigTest {
         assertEquals("both leg panels should remain represented", 2, mesh.legContours.size)
     }
 
+    @Test fun keepsDenseTorsoContourWhenBodyIsUpsideDown() {
+        val original = frame()
+        val inverted = original.imageLandmarks.map { it.copy(y = 1f - it.y) }
+        val width = 100
+        val height = 100
+        val mask = FloatArray(width * height)
+        for (y in 10 until 90) {
+            val halfWidth = if (y in 30..62) 20 else 14
+            for (x in (50 - halfWidth)..(50 + halfWidth)) mask[y * width + x] = .95f
+        }
+        val silhouette = PersonSilhouette.fromConfidenceMask(width, height, mask)
+        assertNotNull(silhouette)
+        val mesh = PoseGarmentRig.build(
+            original.copy(imageLandmarks = inverted, silhouette = silhouette)
+        )
+        assertTrue(mesh.valid)
+        assertTrue("inverted torso should retain dense visible boundaries", mesh.torsoContour.size >= 24)
+    }
+
     @Test fun drawsFarLegBeforeNearLegUsingWorldDepth() {
         val original = frame()
         val world = original.imageLandmarks.mapIndexed { index, point ->
