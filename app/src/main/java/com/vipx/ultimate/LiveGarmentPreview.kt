@@ -47,13 +47,19 @@ internal fun LiveGarmentPreview(
         drawPath(torso, outline, style = Stroke(width = 2.dp.toPx()))
         if (vertices.size >= 34) {
             fun bodySection(left: Int, right: Int, curve: Float) {
+                val a = p(left)
+                val b = p(right)
+                val dx = b.x - a.x
+                val dy = b.y - a.y
+                val length = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
+                val bulge = minOf(size.width, size.height) * curve
+                val control = Offset(
+                    (a.x + b.x) * .5f - dy / length * bulge,
+                    (a.y + b.y) * .5f + dx / length * bulge
+                )
                 val section = Path().apply {
-                    moveTo(p(left).x, p(left).y)
-                    quadraticTo(
-                        (p(left).x + p(right).x) * .5f,
-                        (p(left).y + p(right).y) * .5f + size.height * curve,
-                        p(right).x, p(right).y
-                    )
+                    moveTo(a.x, a.y)
+                    quadraticTo(control.x, control.y, b.x, b.y)
                 }
                 drawPath(section, Color.White.copy(alpha = .38f), style = Stroke(width = 1.dp.toPx()))
             }
