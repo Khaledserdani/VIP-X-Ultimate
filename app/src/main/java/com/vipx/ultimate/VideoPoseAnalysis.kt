@@ -55,7 +55,8 @@ internal data class VideoPoseReport(
     val maxContourChangePercent: Float,
     val maxLocalBandChangePercent: Float,
     val samplingIntervalMs: Long,
-    val previewFrames: List<Bitmap>
+    val previewFrames: List<Bitmap>,
+    val bodyTeamReport: String
 )
 
 internal object VideoPoseSampling {
@@ -317,6 +318,8 @@ internal object VideoPoseAnalyzer {
             var previousGarmentMesh: GarmentOverlayMesh? = null
             val previewFrames = ArrayList<Bitmap>(5)
             val imageOcclusionTracker = OcclusionAwarePoseTracker()
+            val motionEventTracker = PoseMotionEventTracker()
+            var latestBodyTeamReport = ""
             val worldOcclusionTracker = OcclusionAwarePoseTracker()
             val previewTargets = (0..4).map { target -> ((count - 1) * target / 4f).toInt() }.toSet()
             var sampled = 0
@@ -351,6 +354,12 @@ internal object VideoPoseAnalyzer {
                         worldOcclusionTracker.reset()
                     }
                     if (frame != null) {
+                        val rig = if (frame.hasReliablePose()) MediaPipeWorldRigAdapter.from(frame) else null
+                        val motionState = rig?.let { motionEventTracker.update(it) }
+                        if (rig != null && motionState != null) {
+                            latestBodyTeamReport = BodyAwareGarmentTeam.analyze(frame, rig, garmentStyle, motionState)
+                                .joinToString("\\n") { (role, report) -> "$role: $report" }
+                        }
                         val motion = PoseMotionAnalyzer.analyze(frame)
                         if (motion != null) {
                             postureFrames++
@@ -379,7 +388,7 @@ internal object VideoPoseAnalyzer {
                 }
                 onProgress(((index + 1) * 100 / count).coerceIn(0, 100))
             }
-            return VideoPoseReport(duration, sampled, reliable, masks, overlayReady, postureFrames, maxTorsoLean, maxShoulderTilt, maxHipTilt, maxLeftElbow, maxRightElbow, maxForwardBackBend, surfaceComparedFrames, maxContourChange, maxLocalBandChange, interval, previewFrames)
+            return VideoPoseReport(duration, sampled, reliable, masks, overlayReady, postureFrames, maxTorsoLean, maxShoulderTilt, maxHipTilt, maxLeftElbow, maxRightElbow, maxForwardBackBend, surfaceComparedFrames, maxContourChange, maxLocalBandChange, interval, previewFrames, latestBodyTeamReport)
         } finally {
             tracker?.close()
             retriever.release()
@@ -388,7 +397,7 @@ internal object VideoPoseAnalyzer {
 }
 
 @Composable
-internal fun VideoPoseAnalysisPanel(selectedColorHex: String, selectedStyle: SheerGarmentStyle, garmentEnabled: Boolean) {
+internal fun VideoPoseAnalysisPanel(selectedColorHex: String, selectedStyle: SheerGarmentStyle, garmentEnabled: Boolean, onBodyAnalysis: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -411,6 +420,7 @@ internal fun VideoPoseAnalysisPanel(selectedColorHex: String, selectedStyle: She
                         }
                     }
                     report = result
+                    if (result.bodyTeamReport.isNotBlank()) onBodyAnalysis(result.bodyTeamReport)
                     status = if (result.reliablePoseFrames > 0) {
                         "اكتمل تتبع الحركة الأولي"
                     } else {
@@ -468,6 +478,7 @@ internal fun VideoPoseAnalysisPanel(selectedColorHex: String, selectedStyle: She
                 Text("أقصى ثني للمرفق الأيسر/الأيمن: ${result.maxLeftElbowFlexionDegrees.toInt()}° / ${result.maxRightElbowFlexionDegrees.toInt()}°", color = Color.White)
                 result.maxForwardBackBendDegrees?.let { Text("مؤشر انحناء أمامي/خلفي تقريبي: ${it.toInt()}°", color = Color.White) }
                 Text("الفاصل بين اللقطات: ${result.samplingIntervalMs} مللي ثانية", color = Color.White)
+                if (result.bodyTeamReport.isNotBlank()) Text(result.bodyTeamReport, color = Color.White)
                 if (garmentEnabled && result.previewFrames.isNotEmpty()) {
                     Text("لقطات متتابعة للّباس فوق إطارات مختلفة من الفيديو", color = Color(0xFF43E0C6))
                     Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
