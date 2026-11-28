@@ -34,12 +34,13 @@ import androidx.core.content.ContextCompat
  * This panel never attempts to start capture invisibly or reuse an old grant.
  */
 @Composable
-internal fun ScreenContentAnalysisPanel() {
+internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selectedGarmentStyle: SheerGarmentStyle) {
     val context = LocalContext.current
     val activity = context as? ComponentActivity
     var running by remember { mutableStateOf(false) }
     var detected by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("تحليل محتوى الشاشة متوقف") }
+    var garmentVertices by remember { mutableStateOf<FloatArray?>(null) }
 
     val consentLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -67,6 +68,7 @@ internal fun ScreenContentAnalysisPanel() {
                 status = intent.getStringExtra(ScreenCaptureAnalysisService.EXTRA_STATUS)
                     ?: "حالة تحليل الشاشة غير معروفة"
                 detected = intent.getBooleanExtra(ScreenCaptureAnalysisService.EXTRA_DETECTED, false)
+                garmentVertices = intent.getFloatArrayExtra(ScreenCaptureAnalysisService.EXTRA_GARMENT_VERTICES)
                 if (status.contains("إيقاف") || status.contains("أوقف") || status.contains("توقف") || status.contains("ألغى") || status.contains("تعذر")) {
                     running = false
                 }
