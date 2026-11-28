@@ -37,6 +37,7 @@ internal class Vipx3DOverlaySurface(context: Context) : GLSurfaceView(context) {
 internal class HybridGarmentOverlayView(context: Context) : FrameLayout(context) {
     private val legacy = ScreenGarmentOverlayView(context)
     private val threeD = Vipx3DOverlaySurface(context)
+    private val clothRuntime = Vipx3DClothRuntime()
 
     init {
         setBackgroundColor(android.graphics.Color.TRANSPARENT)
@@ -53,13 +54,15 @@ internal class HybridGarmentOverlayView(context: Context) : FrameLayout(context)
         legs: List<FloatArray>
     ) {
         threeD.clearScene()
+        clothRuntime.reset()
         legacy.visibility = View.VISIBLE
         legacy.update(vertices, colorHex, style, contour, legs)
     }
 
     fun update3D(rig: ArticulatedRig3D) {
         val scene = runCatching { Vipx3DSceneBuilder.build(rig) }.getOrNull()
-        val garmentMeshes = scene?.garmentMeshes.orEmpty()
+        val clothMeshes = runCatching { clothRuntime.update(rig) }.getOrDefault(emptyList())
+        val garmentMeshes = scene?.garmentMeshes.orEmpty() + clothMeshes
         if (garmentMeshes.isNotEmpty()) {
             legacy.visibility = View.INVISIBLE
             threeD.showScene(garmentMeshes)
@@ -70,6 +73,7 @@ internal class HybridGarmentOverlayView(context: Context) : FrameLayout(context)
 
     fun clear() {
         legacy.clear()
+        clothRuntime.reset()
         threeD.clearScene()
     }
 
