@@ -170,9 +170,9 @@ private fun VipBuilderScreen(){
                         selectedGarmentColorHex,
                         selectedGarmentStyle.name,
                         liveReport
-                    ).joinToString("\\n\\n") { (role, report) -> "$role: $report" }
+                    ).joinToString("\n\n") { (role, report) -> "$role: $report" }
                 }.getOrNull()
-                if (!augmented.isNullOrBlank()) aiAdvice = liveReport + "\\n\\nتحليل النموذج المحلي:\\n" + augmented
+                if (!augmented.isNullOrBlank()) aiAdvice = liveReport + "\n\nتحليل النموذج المحلي:\n" + augmented
             }
         }
     }
