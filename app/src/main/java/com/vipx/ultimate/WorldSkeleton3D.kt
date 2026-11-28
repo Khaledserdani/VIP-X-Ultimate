@@ -112,7 +112,77 @@ internal data class TriangleMesh3D(
  * Builds a closed, ring-based volume around each tracked bone. This is a
  * geometric 3D body proxy, not an anatomically scanned skin surface.
  */
+internal data class TorsoCrossSection3D(
+    val center: Vec3,
+    val halfWidthMetres: Double,
+    val halfDepthMetres: Double
+) {
+    init {
+        require(center.isFinite())
+        require(halfWidthMetres.isFinite() && halfWidthMetres > 0.0)
+        require(halfDepthMetres.isFinite() && halfDepthMetres > 0.0)
+    }
+}
+
 internal object BodyVolumeMeshBuilder3D {
+    /**
+     * Loft measured or explicitly estimated torso sections into a closed 3D
+     * volume. Positive garmentEaseMetres creates a separate outer garment shell;
+     * it does not alter the underlying body mesh.
+     */
+    fun buildTorso(
+        sections: List<TorsoCrossSection3D>,
+        radialSegments: Int = 24,
+        garmentEaseMetres: Double = 0.0
+    ): TriangleMesh3D? {
+        if (sections.size < 2 || radialSegments < 8 ||
+            !garmentEaseMetres.isFinite() || garmentEaseMetres < 0.0) return null
+        val vertices = ArrayList<Vec3>(sections.size * radialSegments + 2)
+        sections.forEachIndexed { ringIndex, section ->
+            val before = sections[(ringIndex - 1).coerceAtLeast(0)].center
+            val after = sections[(ringIndex + 1).coerceAtMost(sections.lastIndex)].center
+            val tangent = (after - before).normalized() ?: return null
+            val reference = if (kotlin.math.abs(tangent.x) < 0.9) Vec3(1.0, 0.0, 0.0)
+                else Vec3(0.0, 0.0, 1.0)
+            val u = tangent.cross(reference).normalized() ?: return null
+            val v = tangent.cross(u).normalized() ?: return null
+            val width = section.halfWidthMetres + garmentEaseMetres
+            val depth = section.halfDepthMetres + garmentEaseMetres
+            repeat(radialSegments) { i ->
+                val angle = 2.0 * Math.PI * i / radialSegments
+                vertices += section.center +
+                    u * (kotlin.math.cos(angle) * width) +
+                    v * (kotlin.math.sin(angle) * depth)
+            }
+        }
+        val bottomCenter = vertices.size
+        vertices += sections.first().center
+        val topCenter = vertices.size
+        vertices += sections.last().center
+        val faces = ArrayList<IntArray>((sections.size - 1) * radialSegments * 2 + radialSegments * 2)
+        for (ring in 0 until sections.lastIndex) {
+            repeat(radialSegments) { i ->
+                val next = (i + 1) % radialSegments
+                val a = ring * radialSegments + i
+                val b = ring * radialSegments + next
+                val cIndex = (ring + 1) * radialSegments + i
+                val d = (ring + 1) * radialSegments + next
+                faces += intArrayOf(a, b, cIndex)
+                faces += intArrayOf(b, d, cIndex)
+            }
+        }
+        val lastStart = sections.lastIndex * radialSegments
+        repeat(radialSegments) { i ->
+            val next = (i + 1) % radialSegments
+            faces += intArrayOf(bottomCenter, next, i)
+            faces += intArrayOf(topCenter, lastStart + i, lastStart + next)
+        }
+        val mesh = TriangleMesh3D(vertices, faces,
+            if (garmentEaseMetres > 0.0) "garment-shell" else "torso",
+            estimatedGeometry = true)
+        return mesh.takeIf { it.validate().isEmpty() }
+    }
+
     fun buildBone(
         start: Vec3,
         end: Vec3,
