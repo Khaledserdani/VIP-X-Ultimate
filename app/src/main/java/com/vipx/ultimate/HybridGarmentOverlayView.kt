@@ -39,6 +39,7 @@ internal class HybridGarmentOverlayView(context: Context) : FrameLayout(context)
     private val legacy = ScreenGarmentOverlayView(context)
     private val threeD = Vipx3DOverlaySurface(context)
     private val clothRuntime = Vipx3DClothRuntime()
+    private val motionTracker = PoseMotionEventTracker()
 
     init {
         setBackgroundColor(android.graphics.Color.TRANSPARENT)
@@ -56,13 +57,15 @@ internal class HybridGarmentOverlayView(context: Context) : FrameLayout(context)
     ) {
         threeD.clearScene()
         clothRuntime.reset()
+        motionTracker.reset()
         legacy.visibility = View.VISIBLE
         legacy.update(vertices, colorHex, style, contour, legs)
     }
 
     fun update3D(rig: ArticulatedRig3D, colorHex: String, style: SheerGarmentStyle) {
+        val motion = motionTracker.update(rig)
         val scene = runCatching { Vipx3DSceneBuilder.build(rig) }.getOrNull()
-        val clothMeshes = runCatching { clothRuntime.update(rig) }.getOrDefault(emptyList())
+        val clothMeshes = runCatching { clothRuntime.update(rig, motion.event) }.getOrDefault(emptyList())
         val garmentMeshes = scene?.garmentMeshes.orEmpty() + clothMeshes
         if (garmentMeshes.isNotEmpty()) {
             legacy.visibility = View.INVISIBLE
@@ -75,6 +78,7 @@ internal class HybridGarmentOverlayView(context: Context) : FrameLayout(context)
     fun clear() {
         legacy.clear()
         clothRuntime.reset()
+        motionTracker.reset()
         threeD.clearScene()
     }
 
