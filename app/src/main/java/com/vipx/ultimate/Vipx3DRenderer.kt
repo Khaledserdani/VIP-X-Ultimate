@@ -32,7 +32,7 @@ internal class Vipx3DRenderer : GLSurfaceView.Renderer {
     private val view = FloatArray(16)
     private val mvp = FloatArray(16)
     @Volatile private var garmentColor = floatArrayOf(1f, 1f, 1f, 0.94f)
-    @Volatile private var fabricStyle = SheerGarmentStyle.CHIFFON_OVERLAY
+    @Volatile private var fabricStyle = SheerGarmentStyle.OPAQUE_SWIMWEAR
 
     fun setAppearance(colorHex: String, style: SheerGarmentStyle) {
         val parsed = runCatching { AndroidColor.parseColor(colorHex) }.getOrDefault(AndroidColor.WHITE)
@@ -40,7 +40,7 @@ internal class Vipx3DRenderer : GLSurfaceView.Renderer {
             AndroidColor.red(parsed) / 255f,
             AndroidColor.green(parsed) / 255f,
             AndroidColor.blue(parsed) / 255f,
-            0.94f
+            if (style == SheerGarmentStyle.OPAQUE_SWIMWEAR) 1f else 0.94f
         )
         fabricStyle = style
     }
