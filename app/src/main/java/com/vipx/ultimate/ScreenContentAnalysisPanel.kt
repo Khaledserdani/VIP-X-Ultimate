@@ -46,6 +46,8 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
     var garmentVertices by remember { mutableStateOf<FloatArray?>(null) }
     var garmentContour by remember { mutableStateOf<FloatArray?>(null) }
     var garmentLegs by remember { mutableStateOf<List<FloatArray>>(emptyList()) }
+    var garment3DVertices by remember { mutableStateOf<FloatArray?>(null) }
+    var garment3DTriangles by remember { mutableStateOf<IntArray?>(null) }
 
     val consentLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -83,6 +85,8 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
                     ScreenCaptureAnalysisService.EXTRA_GARMENT_LEGS
                 ) as? ArrayList<*>
                 garmentLegs = serializedLegs?.mapNotNull { it as? FloatArray } ?: emptyList()
+                garment3DVertices = intent.getFloatArrayExtra(ScreenCaptureAnalysisService.EXTRA_3D_VERTICES)
+                garment3DTriangles = intent.getIntArrayExtra(ScreenCaptureAnalysisService.EXTRA_3D_TRIANGLES)
                 if (status.contains("إيقاف") || status.contains("أوقف") || status.contains("توقف") || status.contains("ألغى") || status.contains("تعذر")) {
                     running = false
                 }
@@ -145,6 +149,8 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
                     )
                     running = false
                     detected = false
+                    garment3DVertices = null
+                    garment3DTriangles = null
                     status = "تم طلب إيقاف تحليل الشاشة"
                 },
                 enabled = running,
@@ -156,7 +162,11 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
             if (detected && garmentEnabled) {
                 Text("تم تتبع الجسم • القالب يبقى ثابتاً عند تعذر تحديث نقاط الجسم", color = Color(0xFF43E0C6))
                 Text("الملابس الافتراضية تتبع الجسم • الطبقة العائمة تعمل فوق التطبيقات", color = Color.White)
-                LiveGarmentPreview(garmentVertices, selectedGarmentColorHex, selectedGarmentStyle, garmentContour, garmentLegs)
+                if (garment3DVertices != null && garment3DTriangles != null) {
+                    Vipx3DPreview(garment3DVertices, garment3DTriangles)
+                } else {
+                    LiveGarmentPreview(garmentVertices, selectedGarmentColorHex, selectedGarmentStyle, garmentContour, garmentLegs)
+                }
                 Text("طبقة مبطنة وغير كاشفة • تظهر فوق التطبيقات بعد منح الأذونات", color = Color(0xFFA8B9CA))
             } else if (detected) {
                 Text("تم تتبع منطقة الجسم. تركيب الملابس متوقف من الزر الرئيسي.", color = Color(0xFFA8B9CA))
