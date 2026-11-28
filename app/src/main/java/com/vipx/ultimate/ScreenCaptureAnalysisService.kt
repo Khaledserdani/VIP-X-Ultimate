@@ -60,6 +60,11 @@ internal class ScreenCaptureAnalysisService : Service() {
     private var captureThread: HandlerThread? = null
     private var captureHandler: Handler? = null
     private var stopping = false
+    private var showGarmentOverlay = false
+    private var overlayView: ScreenGarmentOverlayView? = null
+    private var overlayManager: WindowManager? = null
+    private var overlayColorHex = "#FFFFFF"
+    private var overlayStyle = SheerGarmentStyle.CHIFFON_OVERLAY
 
     private val projectionCallback = object : MediaProjection.Callback() {
         override fun onStop() {
@@ -112,6 +117,10 @@ internal class ScreenCaptureAnalysisService : Service() {
             stopSelf(startId)
             return
         }
+
+        showGarmentOverlay = intent.getBooleanExtra(EXTRA_SHOW_OVERLAY, false)
+        overlayColorHex = intent.getStringExtra(EXTRA_GARMENT_COLOR) ?: "#FFFFFF"
+        overlayStyle = runCatching { SheerGarmentStyle.valueOf(intent.getStringExtra(EXTRA_GARMENT_STYLE) ?: SheerGarmentStyle.CHIFFON_OVERLAY.name) }.getOrDefault(SheerGarmentStyle.CHIFFON_OVERLAY)
 
         try {
             val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
@@ -182,6 +191,7 @@ internal class ScreenCaptureAnalysisService : Service() {
                 null,
                 captureHandler
             )
+            if (showGarmentOverlay) attachGarmentOverlay()
             publish("تحليل الشاشة نشط • الإطارات مؤقتة ولا تُحفظ أو تُرسل", false)
         } catch (error: Throwable) {
             stopCapture("تعذر بدء تحليل الشاشة: ${error.message ?: "خطأ غير معروف"}")
@@ -240,6 +250,7 @@ internal class ScreenCaptureAnalysisService : Service() {
     }
 
     private fun publish(status: String, detected: Boolean, garmentVertices: FloatArray? = null) {
+        if (showGarmentOverlay && garmentVertices != null) Handler(mainLooper).post { overlayView?.update(garmentVertices, overlayColorHex, overlayStyle) }
         sendBroadcast(
             Intent(ACTION_STATUS)
                 .setPackage(packageName)
