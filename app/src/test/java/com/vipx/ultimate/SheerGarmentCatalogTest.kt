@@ -25,6 +25,16 @@ class SheerGarmentCatalogTest {
         })
     }
 
+    @Test fun adultCollectionIsSeparateAndContainsOnlyFullyLinedAdultFashion() {
+        assertEquals(3, SheerGarmentCatalog.adultPresets.size)
+        assertTrue(SheerGarmentCatalog.adultPresets.all {
+            it.id.startsWith("adult_") && SheerGarmentCatalog.validateForPreview(it)
+        })
+        assertEquals(3, SheerGarmentCatalog.adultPresets.map { it.id }.distinct().size)
+        assertTrue(SheerGarmentCatalog.adultPresets.any { it.id == "adult_swim_sport" })
+        assertTrue(SheerGarmentCatalog.adultPresets.none { it.id in SheerGarmentCatalog.presets.map { normal -> normal.id } })
+    }
+
     @Test fun catalogLookupReturnsMatchingPreset() {
         val preset = SheerGarmentCatalog.byId("lace_sleeve")
         assertNotNull(preset)
