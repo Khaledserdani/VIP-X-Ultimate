@@ -274,7 +274,7 @@ private fun VipBuilderScreen(loadApps:()->List<InstalledApp>){
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Column(Modifier.weight(1f)) {
                             Text("وضع +18", color = Color.White, fontWeight = FontWeight.Bold)
-                            Text(if (adultModeEnabled) "مفعّل • أزياء للبالغين فقط" else "مغلق", color = Soft, fontSize = 11.sp)
+                            Text(if (adultModeEnabled) "مفعّل • أزياء للبالغين مع بقاء التغطية" else "مغلق", color = Soft, fontSize = 11.sp)
                         }
                         Switch(checked = adultModeEnabled, onCheckedChange = { requested ->
                             if (requested) showAdultConfirmation = true
@@ -287,12 +287,18 @@ private fun VipBuilderScreen(loadApps:()->List<InstalledApp>){
                     Divider(color = Color(0xFF294158))
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Column(Modifier.weight(1f)) {
-                            Text("طبقة التغطية الافتراضية", color = Color.White, fontWeight = FontWeight.Bold)
-                            Text(if (coverageEnabled) "مفعّلة • تظهر الملابس فوق الجسم" else "متوقفة • إخفاء طبقة الملابس", color = Soft, fontSize = 11.sp)
+                            Text("تغطية المناطق الحساسة", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(if (coverageEnabled) "مفعّلة • طبقة الملابس تغطي الجسم" else "متوقفة • طبقة الملابس مخفية", color = Soft, fontSize = 11.sp)
                         }
-                        Switch(checked = coverageEnabled, onCheckedChange = {
-                            coverageEnabled = it
-                            tryOnPrefs.edit().putBoolean("coverage_enabled", it).apply()
+                        Switch(checked = coverageEnabled, onCheckedChange = { requested ->
+                            // Adult mode always retains the coverage layer; the switch
+                            // cannot expose sensitive areas while +18 mode is active.
+                            if (!requested && adultModeEnabled) {
+                                coverageEnabled = true
+                            } else {
+                                coverageEnabled = requested
+                                tryOnPrefs.edit().putBoolean("coverage_enabled", requested).apply()
+                            }
                         })
                     }
                 }
@@ -305,7 +311,9 @@ private fun VipBuilderScreen(loadApps:()->List<InstalledApp>){
                     confirmButton = {
                         TextButton(onClick = {
                             adultModeEnabled = true
-                            tryOnPrefs.edit().putBoolean("adult_mode_enabled", true).apply()
+                            coverageEnabled = true
+                            tryOnPrefs.edit().putBoolean("adult_mode_enabled", true)
+                                .putBoolean("coverage_enabled", true).apply()
                             showAdultConfirmation = false
                         }) { Text("أؤكد، تشغيل") }
                     },
