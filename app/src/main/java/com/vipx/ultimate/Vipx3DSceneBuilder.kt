@@ -26,6 +26,7 @@ internal object Vipx3DSceneBuilder {
             val halfWidth = hipHalfWidth + (shoulderHalfWidth - hipHalfWidth) * t
             TorsoCrossSection3D(center, halfWidth, halfWidth * 0.34)
         }
+        BodyVolumeMeshBuilder3D.buildTorso(sections, 24)?.let(body::add)
         val linerEase = garmentEase * 0.45
         val garment = mutableListOf<TriangleMesh3D>()
 
