@@ -158,6 +158,24 @@ private fun VipBuilderScreen(){
         }
     }
 
+    val onLiveBodyAnalysis: (String) -> Unit = { liveReport ->
+        aiAdvice = liveReport
+        if (LocalLlmRuntime.isReady() && !llmAnalysisStartedForGarment) {
+            llmAnalysisStartedForGarment = true
+            scope.launch {
+                val augmented = runCatching {
+                    LocalLlmRuntime.analyzeGarmentTeam(
+                        selectedGarmentName,
+                        selectedGarmentColorHex,
+                        selectedGarmentStyle.name,
+                        liveReport
+                    ).joinToString("\\n\\n") { (role, report) -> "$role: $report" }
+                }.getOrNull()
+                if (!augmented.isNullOrBlank()) aiAdvice = liveReport + "\\n\\nتحليل النموذج المحلي:\\n" + augmented
+            }
+        }
+    }
+
     Surface(Modifier.fillMaxSize(), color = Navy) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -263,30 +281,14 @@ private fun VipBuilderScreen(){
             }
 
             if (selectedInputSource == "screen") {
-                ScreenContentAnalysisPanel(selectedGarmentColorHex, selectedGarmentStyle, garmentEnabled && coverageEnabled, autoStartTryOnRequest)
+                ScreenContentAnalysisPanel(selectedGarmentColorHex, selectedGarmentStyle, garmentEnabled && coverageEnabled, autoStartTryOnRequest, onLiveBodyAnalysis)
             } else {
                 LiveCameraPanel(
                     garmentEnabled && coverageEnabled,
                     selectedGarmentColorHex,
                     selectedGarmentStyle,
                     autoStartTryOnRequest,
-                    onBodyAnalysis = { liveReport ->
-                        aiAdvice = liveReport
-                        if (LocalLlmRuntime.isReady() && !llmAnalysisStartedForGarment) {
-                            llmAnalysisStartedForGarment = true
-                            scope.launch {
-                                val augmented = runCatching {
-                                    LocalLlmRuntime.analyzeGarmentTeam(
-                                        selectedGarmentName,
-                                        selectedGarmentColorHex,
-                                        selectedGarmentStyle.name,
-                                        liveReport
-                                    ).joinToString("\n\n") { (role, report) -> "$role: $report" }
-                                }.getOrNull()
-                                if (!augmented.isNullOrBlank()) aiAdvice = liveReport + "\n\nتحليل النموذج المحلي:\n" + augmented
-                            }
-                        }
-                    }
+                    onBodyAnalysis = onLiveBodyAnalysis
                 )
             }
 
