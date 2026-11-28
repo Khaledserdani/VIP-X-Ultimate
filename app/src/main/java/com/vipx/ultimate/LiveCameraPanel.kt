@@ -28,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -146,6 +147,8 @@ private fun CameraXLivePreview(
         implementationMode = PreviewView.ImplementationMode.COMPATIBLE
     } }
     val cameraExecutor = remember { Executors.newSingleThreadExecutor() }
+    val latestGarmentStyle by rememberUpdatedState(garmentStyle)
+    val latestBodyAnalysisCallback by rememberUpdatedState(onBodyAnalysis)
     val clothRuntime = remember { Vipx3DClothRuntime() }
     val motionTracker = remember { PoseMotionEventTracker() }
     val processor = remember {
@@ -155,7 +158,7 @@ private fun CameraXLivePreview(
                 val rig = frame?.let { MediaPipeWorldRigAdapter.from(it) }
                 val motion = rig?.let { motionTracker.update(it) }
                 val bodyReport = if (frame != null && rig != null && motion != null) {
-                    BodyAwareGarmentTeam.analyze(frame, rig, garmentStyle, motion)
+                    BodyAwareGarmentTeam.analyze(frame, rig, latestGarmentStyle, motion)
                         .joinToString("\n") { (role, report) -> "$role: $report" }
                 } else ""
                 val geometry = if (rig != null) runCatching {
@@ -166,7 +169,7 @@ private fun CameraXLivePreview(
                 activity.runOnUiThread {
                     val poseFound = rig != null
                     onDetection(poseFound)
-                    if (bodyReport.isNotBlank()) onBodyAnalysis(bodyReport)
+                    if (bodyReport.isNotBlank()) latestBodyAnalysisCallback(bodyReport)
                     if (!poseFound) {
                         onStatus("الكاميرا تعمل • لم تُكتشف وضعية جسم موثوقة")
                         onGeometry(null, null)
