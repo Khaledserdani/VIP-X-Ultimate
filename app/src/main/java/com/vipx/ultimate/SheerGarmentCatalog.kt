@@ -86,6 +86,35 @@ internal object SheerGarmentCatalog {
         )
     )
 
+    /**
+     * Separate +18 fashion collection. These are adult fashion presets only;
+     * every option keeps opaque lining and uses the existing tracked garment
+     * surface. They change the selected fabric/color treatment, not body shape.
+     */
+    val adultPresets = listOf(
+        SheerGarmentPreset(
+            "adult_evening_lace", "فستان سهرة دانتيل مبطن",
+            SheerGarmentStyle.LACE_OVERLAY, ModernGarmentColor.BURGUNDY,
+            LiningCoverage.FULL_OPAQUE,
+            "تصميم سهرة للبالغين مع بطانة معتمة كاملة وتفاصيل دانتيل خارجية",
+            setOf("walk", "turn", "sit", "raise_arms")
+        ),
+        SheerGarmentPreset(
+            "adult_swim_sport", "لباس سباحة رياضي مبطن",
+            SheerGarmentStyle.MESH_PANEL, ModernGarmentColor.SAPPHIRE,
+            LiningCoverage.FULL_OPAQUE,
+            "تصميم سباحة رياضي ببطانة معتمة كاملة وألواح قماش شبكي زخرفية",
+            setOf("walk", "turn", "raise_arms")
+        ),
+        SheerGarmentPreset(
+            "adult_resort_layer", "طقم شاطئي بطبقة أورغانزا",
+            SheerGarmentStyle.ORGANZA_LAYER, ModernGarmentColor.CHAMPAGNE,
+            LiningCoverage.OPAQUE_BASE_WITH_SHEER_OUTER_LAYER,
+            "طبقة خارجية خفيفة فوق قاعدة مبطنة بالكامل",
+            setOf("walk", "turn", "sit", "raise_arms")
+        )
+    )
+
     fun byId(id: String): SheerGarmentPreset? = presets.firstOrNull { it.id == id }
 
     fun validateForPreview(preset: SheerGarmentPreset): Boolean =
