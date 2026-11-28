@@ -279,6 +279,7 @@ internal object GarmentOverlayRenderer {
                     offset += step
                 }
             }
+            SheerGarmentStyle.OPAQUE_SWIMWEAR -> Unit
         }
         canvas.restoreToCount(textureSave)
         canvas.drawPath(torso,seam)
