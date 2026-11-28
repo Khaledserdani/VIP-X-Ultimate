@@ -171,9 +171,10 @@ internal class ScreenGarmentOverlayView(context: Context) : View(context) {
             val bounds = android.graphics.RectF()
             path.computeBounds(bounds, true)
             val step = (w / 34f).coerceAtLeast(2.5f)
-            var xPos = bounds.left - bounds.height
-            while (xPos < bounds.right + bounds.height) {
-                canvas.drawLine(xPos, bounds.bottom, xPos + bounds.height, bounds.top, texture)
+            val legHeight = bounds.height()
+            var xPos = bounds.left - legHeight
+            while (xPos < bounds.right + legHeight) {
+                canvas.drawLine(xPos, bounds.bottom, xPos + legHeight, bounds.top, texture)
                 xPos += step
             }
             canvas.restoreToCount(legSave)
