@@ -69,6 +69,24 @@ The current MediaPipe Pose Landmarker pipeline supplies pose landmarks and a per
 ### Evidence limitation for the currently supplied clip
 The currently available 15.9-second 1920x1080 clip shows a person in a dark work outfit reaching upward while standing on a ladder, with ladder-related occlusion. It is useful for raised-arm pose tracking and temporary occlusion tests, but it is not a sportswear comparison clip and does not provide front/rear multi-view body evidence. Do not score sportswear fit from this clip.
 
+## Implementation checkpoint (2026-11-28, branch `feature/vipx-on-screen-body-analysis`)
+
+This checkpoint records implemented foundations, not release acceptance:
+
+- OpenGL ES 3.0 renderer consumes XYZ triangle meshes, computes normals, uses depth testing, lighting, alpha blending, and a transparent surface.
+- The renderer is hosted by both the cross-app overlay and an in-app preview surface. The preview receives packed 3D garment geometry from the same local frame pipeline.
+- MediaPipe world-pose adapter maps tracked image X/Y plus estimated world Z into an articulated rig. The provenance remains `MONOCULAR_ESTIMATE`.
+- Scene builder produces separate body collision proxies and garment shells. Current body geometry is assembled from bone volumes, joint spheres, and torso loft sections; it is not yet one continuous watertight anatomical skin.
+- The cloth runtime now creates front/back torso panels and separate wrapped cloth tubes for upper/lower arms and thighs/calves. It uses the existing 3D solver, body collision proxies, fixed seam/end anchors, and tracked-joint updates.
+- Automated tests cover torso/limb panel topology, wrapped limb panels, elbow/knee pose changes, panel persistence, hem anchoring, and reset behavior.
+- Latest completed CI before this cloth expansion: run #770 passed backend checks, body-preservation gate, Android unit tests, APK build, and installable-APK verification. The limb-cloth expansion is under a new CI run; do not attribute #770 to those later changes.
+
+Still release-blocking:
+- Full connected body surface and measured morphology are not implemented; current torso depth and limb radii are model estimates.
+- Hands, feet, head, detailed joints, realistic garment patterns, material/fabric response, and robust self-occlusion need more work.
+- Dynamic motion has automated pose-following tests but has not yet been validated on-device with real rotation, walking, bending, jumping, falling, or temporary occlusion.
+- Verify the same rendered scene and correct scale/alignment on a real Android device; CI compilation is not device runtime validation.
+
 ## Mandatory true-3D implementation gate (2026-11-28)
 
 The 2D Canvas overlay and normalized landmark polygons are prototype-only. They must not be described, tested, or released as a true-3D garment experience.
