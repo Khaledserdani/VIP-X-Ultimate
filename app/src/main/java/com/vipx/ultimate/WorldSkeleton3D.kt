@@ -97,7 +97,7 @@ internal data class TriangleMesh3D(
     val estimatedGeometry: Boolean
 ) {
     fun validate(): List<String> = buildList {
-        if (vertices.size < 6) add("mesh has too few vertices")
+        if (vertices.size < 3) add("mesh has too few vertices")
         if (vertices.any { !it.isFinite() }) add("mesh contains non-finite coordinates")
         if (triangles.isEmpty()) add("mesh has no triangles")
         triangles.forEachIndexed { index, face ->
