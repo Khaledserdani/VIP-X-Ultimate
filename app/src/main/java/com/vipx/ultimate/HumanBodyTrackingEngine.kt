@@ -22,6 +22,7 @@ internal class HumanBodyTrackingEngine(
     private var previousImagePoints: List<BodyLandmark>? = null
     private var previousWorldPoints: List<BodyLandmark>? = null
     private var previousTimestampMs: Long = -1L
+    private var previousSilhouette: PersonSilhouette? = null
 
     init {
         val base = BaseOptions.builder().setModelAssetPath(modelAssetPath).build()
@@ -45,7 +46,7 @@ internal class HumanBodyTrackingEngine(
             return null
         }
         val world = result.worldLandmarks().firstOrNull()
-        val silhouette = result.segmentationMasks().orElse(emptyList()).firstOrNull()?.let { mask ->
+        val rawSilhouette = result.segmentationMasks().orElse(emptyList()).firstOrNull()?.let { mask ->
             val buffer = ByteBufferExtractor.extract(mask).asFloatBuffer()
             val values = FloatArray(buffer.remaining())
             buffer.get(values)
@@ -60,6 +61,8 @@ internal class HumanBodyTrackingEngine(
         val dt = if (previousTimestampMs >= 0L) timestampMs - previousTimestampMs else Long.MAX_VALUE
         // Reset after a pause, timestamp discontinuity, or non-monotonic frame.
         val canSmooth = dt in 1L..250L
+        val silhouette = smoothSilhouette(rawSilhouette, previousSilhouette, 0.68f.takeIf { canSmooth } ?: 1f)
+        previousSilhouette = silhouette
         val smoothedImagePoints = smoothLandmarks(
             current = screenPoints,
             previous = previousImagePoints,
@@ -106,9 +109,32 @@ internal class HumanBodyTrackingEngine(
         }
     }
 
+    private fun smoothSilhouette(
+        current: PersonSilhouette?,
+        previous: PersonSilhouette?,
+        alpha: Float
+    ): PersonSilhouette? {
+        if (current == null) return null
+        if (alpha >= 1f || previous == null ||
+            current.rowLeftEdges.size != previous.rowLeftEdges.size ||
+            current.rowRightEdges.size != previous.rowRightEdges.size) return current
+        val left = current.rowLeftEdges.indices.map { index ->
+            val now = current.rowLeftEdges[index]
+            val old = previous.rowLeftEdges[index]
+            if (now.isFinite() && old.isFinite()) now * alpha + old * (1f - alpha) else now
+        }
+        val right = current.rowRightEdges.indices.map { index ->
+            val now = current.rowRightEdges[index]
+            val old = previous.rowRightEdges[index]
+            if (now.isFinite() && old.isFinite()) now * alpha + old * (1f - alpha) else now
+        }
+        return current.copy(rowLeftEdges = left, rowRightEdges = right)
+    }
+
     private fun resetTemporalSmoothing() {
         previousImagePoints = null
         previousWorldPoints = null
+        previousSilhouette = null
         previousTimestampMs = -1L
     }
 
