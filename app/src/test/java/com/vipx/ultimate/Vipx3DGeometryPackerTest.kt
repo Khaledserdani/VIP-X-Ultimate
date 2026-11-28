@@ -21,6 +21,19 @@ class Vipx3DGeometryPackerTest {
         assertTrue(secondMeshIndices.all { it in offset until offset + second.vertices.size })
     }
 
+    @Test fun keepsOpaqueLiningTrianglesSeparateFromOuterFabric() {
+        val lining = BodyVolumeMeshBuilder3D.buildSphere(
+            Vec3(0.0, 0.0, 0.0), 0.12, "lining-torso"
+        )!!
+        val outer = BodyVolumeMeshBuilder3D.buildSphere(
+            Vec3(0.0, 0.0, 0.0), 0.14, "garment-torso"
+        )!!
+        val packed = Vipx3DGeometryPacker.pack(listOf(lining, outer))!!
+        assertEquals(lining.triangles.size * 3, packed.liningTriangles.size)
+        assertEquals(outer.triangles.size * 3, packed.outerTriangles.size)
+        assertEquals(packed.triangles.size, packed.liningTriangles.size + packed.outerTriangles.size)
+    }
+
     @Test fun rejectsInvalidMeshesAndMeshesBeyondUnsignedShortIndexRange() {
         val valid = BodyVolumeMeshBuilder3D.buildSphere(
             Vec3(0.0, 0.0, 0.0), 0.1, "sphere"
