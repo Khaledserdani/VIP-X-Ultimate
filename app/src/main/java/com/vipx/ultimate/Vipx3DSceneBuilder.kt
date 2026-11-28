@@ -12,11 +12,17 @@ internal data class Vipx3DScene(
  * only joint locations come from the tracked frame.
  */
 internal object Vipx3DSceneBuilder {
-    fun build(rig: ArticulatedRig3D, garmentEase: Double = 0.018): Vipx3DScene {
+    fun build(
+        rig: ArticulatedRig3D,
+        garmentEase: Double = 0.018,
+        bodyProfile: BodyMorphologyProfile? = null
+    ): Vipx3DScene {
         require(rig.validate().isEmpty())
         require(garmentEase.isFinite() && garmentEase >= 0.0)
 
-        val body = BodyVolumeMeshBuilder3D.buildRig(rig).toMutableList()
+        val body = BodyVolumeMeshBuilder3D.buildRig(rig)
+            .filterNot { it.sourceBone == "spine" }
+            .toMutableList()
         val pelvis = rig.joints.getValue("pelvis").position
         val chest = rig.joints.getValue("chest").position
         val leftShoulder = rig.joints.getValue("leftShoulder").position
@@ -32,7 +38,12 @@ internal object Vipx3DSceneBuilder {
             val halfWidth = hipHalfWidth + (shoulderHalfWidth - hipHalfWidth) * t
             TorsoCrossSection3D(center, halfWidth, halfWidth * 0.34)
         }
-        BodyVolumeMeshBuilder3D.buildTorso(sections, 24)?.let(body::add)
+        val measuredTorso = bodyProfile?.let { BodySurfaceMesh3DAdapter.build(rig, it) }
+        if (measuredTorso != null) {
+            body += measuredTorso
+        } else {
+            BodyVolumeMeshBuilder3D.buildTorso(sections, 24)?.let(body::add)
+        }
 
         val garment = mutableListOf<TriangleMesh3D>()
         rig.bones.forEach { bone ->
