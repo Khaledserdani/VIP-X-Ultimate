@@ -82,13 +82,15 @@ internal class ScreenGarmentOverlayView(context: Context) : View(context) {
                 strokeWidth = (w / 650f).coerceAtLeast(1f)
             }
             fun bodySection(left: Int, right: Int, curve: Float) {
+                val dx = x(right) - x(left)
+                val dy = y(right) - y(left)
+                val length = kotlin.math.hypot(dx.toDouble(), dy.toDouble()).toFloat().coerceAtLeast(1f)
+                val bulge = minOf(w, h) * curve
+                val controlX = (x(left) + x(right)) * 0.5f - dy / length * bulge
+                val controlY = (y(left) + y(right)) * 0.5f + dx / length * bulge
                 val section = Path().apply {
                     moveTo(x(left), y(left))
-                    quadTo(
-                        (x(left) + x(right)) * 0.5f,
-                        (y(left) + y(right)) * 0.5f + h * curve,
-                        x(right), y(right)
-                    )
+                    quadTo(controlX, controlY, x(right), y(right))
                 }
                 canvas.drawPath(section, shapingPaint)
             }
