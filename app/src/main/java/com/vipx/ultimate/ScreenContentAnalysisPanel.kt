@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.media.projection.MediaProjectionManager
+import android.provider.Settings
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -51,6 +53,9 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
                 action = ScreenCaptureAnalysisService.ACTION_START
                 putExtra(ScreenCaptureAnalysisService.EXTRA_RESULT_CODE, result.resultCode)
                 putExtra(ScreenCaptureAnalysisService.EXTRA_RESULT_DATA, data)
+                putExtra(ScreenCaptureAnalysisService.EXTRA_SHOW_OVERLAY, garmentEnabled)
+                putExtra(ScreenCaptureAnalysisService.EXTRA_GARMENT_COLOR, selectedGarmentColorHex)
+                putExtra(ScreenCaptureAnalysisService.EXTRA_GARMENT_STYLE, selectedGarmentStyle.name)
             }
             ContextCompat.startForegroundService(context, serviceIntent)
             running = true
@@ -93,18 +98,23 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
         ) {
             Text("تحليل الأجسام على الشاشة • بث مباشر", color = Color(0xFF43E0C6))
             Text(
-                "يحلل VIP X إطارات الشاشة التي يسمح بها Android، ويستخدم محرك الجسم نفسه الخاص بالكاميرا. لا يسجل الشاشة أو الصوت، ولا يحفظ الإطارات أو يرفعها أو يعيد إرسال البث. قد تمنع التطبيقات المحمية التقاط محتواها.",
+                "عند تفعيل الزر الرئيسي، تظهر طبقة الملابس فوق التطبيق المفتوح وتتبع الجسم دون الحاجة لظهور الوجه. يتطلب ذلك إذن الظهور فوق التطبيقات وموافقة مشاركة الشاشة من Android. الإطارات تعالج محلياً ولا تُحفظ أو تُرسل. التطبيقات التي تحمي الشاشة قد تمنع الالتقاط.",
                 color = Color(0xFFA8B9CA)
             )
             Button(
                 onClick = {
-                    val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-                    consentLauncher.launch(manager.createScreenCaptureIntent())
+                    if (garmentEnabled && !Settings.canDrawOverlays(context)) {
+                        status = "اسمح لـ VIP X بالظهور فوق التطبيقات، ثم ارجع واضغط الزر مرة أخرى"
+                        context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName)))
+                    } else {
+                        val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                        consentLauncher.launch(manager.createScreenCaptureIntent())
+                    }
                 },
                 enabled = activity != null && !running,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("مشاركة الشاشة وتحليل الأجسام")
+                Text(if (garmentEnabled) "تشغيل الملابس فوق التطبيقات الأخرى" else "مشاركة الشاشة وتحليل الأجسام")
             }
             OutlinedButton(
                 onClick = {
@@ -125,9 +135,9 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
             Text(status, color = Color.White)
             if (detected && garmentEnabled) {
                 Text("تم تتبع الجسم • القالب يبقى ثابتاً عند تعذر تحديث نقاط الجسم", color = Color(0xFF43E0C6))
-                Text("معاينة الملابس الافتراضية المتحركة", color = Color.White)
+                Text("الملابس الافتراضية تتبع الجسم • الطبقة العائمة تعمل فوق التطبيقات", color = Color.White)
                 LiveGarmentPreview(garmentVertices, selectedGarmentColorHex, selectedGarmentStyle)
-                Text("طبقة مبطنة وغير كاشفة • المعاينة داخل VIP X", color = Color(0xFFA8B9CA))
+                Text("طبقة مبطنة وغير كاشفة • تظهر فوق التطبيقات بعد منح الأذونات", color = Color(0xFFA8B9CA))
             } else if (detected) {
                 Text("تم تتبع منطقة الجسم. تركيب الملابس متوقف من الزر الرئيسي.", color = Color(0xFFA8B9CA))
             }
