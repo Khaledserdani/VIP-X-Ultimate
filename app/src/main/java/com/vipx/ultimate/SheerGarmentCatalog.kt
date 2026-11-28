@@ -116,7 +116,26 @@ internal object SheerGarmentCatalog {
         )
     )
 
-    fun byId(id: String): SheerGarmentPreset? = presets.firstOrNull { it.id == id }
+    /** +21 extends the adult collection with additional fully lined couture options. */
+    val age21Presets = adultPresets + listOf(
+        SheerGarmentPreset(
+            "21_couture_drape", "فستان كوتور بانسياب جانبي",
+            SheerGarmentStyle.ORGANZA_LAYER, ModernGarmentColor.MOCHA,
+            LiningCoverage.FULL_OPAQUE,
+            "قصة كوتور بانسياب جانبي وطبقة أورغانزا فوق بطانة كاملة",
+            setOf("walk", "turn", "sit", "raise_arms")
+        ),
+        SheerGarmentPreset(
+            "21_evening_satin", "فستان سهرة ساتان مزدوج",
+            SheerGarmentStyle.CHIFFON_OVERLAY, ModernGarmentColor.BLACK,
+            LiningCoverage.FULL_OPAQUE,
+            "قصة سهرة ساتان بطبقتين مع بطانة كاملة وحواف مصقولة",
+            setOf("walk", "turn", "sit")
+        )
+    )
+
+    fun byId(id: String): SheerGarmentPreset? =
+        (presets + adultPresets + age21Presets).firstOrNull { it.id == id }
 
     fun validateForPreview(preset: SheerGarmentPreset): Boolean =
         preset.lining in setOf(
