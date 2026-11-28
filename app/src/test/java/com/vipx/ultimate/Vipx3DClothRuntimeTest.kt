@@ -48,6 +48,15 @@ class Vipx3DClothRuntimeTest {
         assertTrue(second.flatMap { it.vertices }.all { it.isFinite() })
     }
 
+    @Test fun keepsLowerHemAttachedToPelvisInsteadOfDroopingAway() {
+        val runtime = Vipx3DClothRuntime(rows = 8, columns = 10)
+        val panel = runtime.update(rig(100_000_000L)).first()
+        val bottomRowStart = (8 - 1) * 10
+        val hem = panel.vertices.drop(bottomRowStart)
+        assertEquals(10, hem.size)
+        hem.forEach { assertEquals(-0.25, it.y, 1e-6) }
+    }
+
     @Test fun resetStartsFreshClothState() {
         val runtime = Vipx3DClothRuntime()
         val first = runtime.update(rig(100_000_000L))
