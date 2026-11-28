@@ -58,10 +58,11 @@ internal class HybridGarmentOverlayView(context: Context) : FrameLayout(context)
     }
 
     fun update3D(rig: ArticulatedRig3D) {
-        val meshes = runCatching { Vipx3DSceneBuilder.build(rig) }.getOrDefault(emptyList())
-        if (meshes.isNotEmpty()) {
+        val scene = runCatching { Vipx3DSceneBuilder.build(rig) }.getOrNull()
+        val garmentMeshes = scene?.garmentMeshes.orEmpty()
+        if (garmentMeshes.isNotEmpty()) {
             legacy.visibility = View.INVISIBLE
-            threeD.showScene(meshes)
+            threeD.showScene(garmentMeshes)
         } else {
             threeD.clearScene()
         }
