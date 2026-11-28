@@ -243,18 +243,32 @@ private fun VipBuilderScreen(){
                                 selectedInputSource = "screen"
                                 if (selectedGarmentName != "اختر تصميماً من المجموعة") autoStartTryOnRequest++
                             }
-                        }, modifier = Modifier.weight(1f)) { Text("تطبيق آخر / بث") }
+                        }, modifier = Modifier.weight(1f)) { Text("الشاشة / بث") }
                         Button(onClick = {
                             if (selectedInputSource != "camera") {
                                 context.stopService(Intent(context, ScreenCaptureAnalysisService::class.java))
                                 selectedInputSource = "camera"
                                 if (selectedGarmentName != "اختر تصميماً من المجموعة") autoStartTryOnRequest++
                             }
-                        }, modifier = Modifier.weight(1f)) { Text("كاميرا الهاتف") }
+                        }, modifier = Modifier.weight(1f)) { Text("الكاميرا") }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = {
+                            context.stopService(Intent(context, ScreenCaptureAnalysisService::class.java))
+                            selectedInputSource = "image"
+                        }, modifier = Modifier.weight(1f)) { Text("صورة") }
+                        Button(onClick = {
+                            context.stopService(Intent(context, ScreenCaptureAnalysisService::class.java))
+                            selectedInputSource = "video"
+                        }, modifier = Modifier.weight(1f)) { Text("فيديو") }
                     }
                     Text(
-                        if (selectedInputSource == "screen") "سيبدأ تحليل الشاشة بعد اعتماد التصميم وموافقة Android."
-                        else "ستبدأ الكاميرا بعد اعتماد التصميم ومنح إذن الكاميرا.",
+                        when (selectedInputSource) {
+                            "screen" -> "تحليل التطبيق المفتوح أو البث بموافقة Android."
+                            "camera" -> "الكاميرا تبدأ بعد اعتماد التصميم وإذن Android."
+                            "image" -> "اختر صورة من الهاتف لتحليل الجسم وتركيب اللباس."
+                            else -> "اختر فيديو لتحليل الحركة والإطارات والقفز والسقوط."
+                        },
                         color = Soft, fontSize = 11.sp
                     )
                 }
@@ -280,15 +294,25 @@ private fun VipBuilderScreen(){
                 }
             }
 
-            if (selectedInputSource == "screen") {
-                ScreenContentAnalysisPanel(selectedGarmentColorHex, selectedGarmentStyle, garmentEnabled && coverageEnabled, autoStartTryOnRequest, onLiveBodyAnalysis)
-            } else {
-                LiveCameraPanel(
+            when (selectedInputSource) {
+                "screen" -> ScreenContentAnalysisPanel(
+                    selectedGarmentColorHex, selectedGarmentStyle,
+                    garmentEnabled && coverageEnabled, autoStartTryOnRequest, onLiveBodyAnalysis
+                )
+                "camera" -> LiveCameraPanel(
                     garmentEnabled && coverageEnabled,
                     selectedGarmentColorHex,
                     selectedGarmentStyle,
                     autoStartTryOnRequest,
                     onBodyAnalysis = onLiveBodyAnalysis
+                )
+                "image" -> ImagePoseAnalysisPanel(
+                    selectedGarmentColorHex, selectedGarmentStyle,
+                    garmentEnabled && coverageEnabled, onLiveBodyAnalysis
+                )
+                "video" -> VideoPoseAnalysisPanel(
+                    selectedGarmentColorHex, selectedGarmentStyle,
+                    garmentEnabled && coverageEnabled, onLiveBodyAnalysis
                 )
             }
 
