@@ -8,18 +8,27 @@ internal object MediaPipeWorldRigAdapter {
     fun from(frame: TrackedBodyFrame): ArticulatedRig3D? {
         if (frame.worldLandmarks.size < 33) return null
         val source = frame.worldLandmarks
+        // Image landmarks are normalized to the captured frame. Convert them to
+        // aspect-correct world units so the renderer's square-unit projection
+        // still maps every joint back to the same screen pixel on portrait and
+        // landscape displays.
+        val aspect = frame.imageWidth.coerceAtLeast(1).toDouble() /
+            frame.imageHeight.coerceAtLeast(1).toDouble()
+        val xScale = maxOf(1.0, aspect)
+        val yScale = maxOf(1.0, 1.0 / aspect)
         fun point(index: Int): RigJoint3D? {
             val image = frame.imageLandmarks.getOrNull(index) ?: return null
             val world = source.getOrNull(index) ?: return null
             val confidence = minOf(image.confidence, world.confidence)
             if (confidence < 0.35f || !image.x.isFinite() || !image.y.isFinite() || !world.z.isFinite()) return null
             // Anchor X/Y to the captured frame for screen registration; use model Z
-            // only as estimated depth ordering. Coordinates are normalized device space.
+            // only as estimated depth ordering. Aspect correction preserves both
+            // pixel registration and square world units in the GLES projection.
             return RigJoint3D(
                 name = "mp_$index",
                 position = Vec3(
-                    image.x.toDouble() * 2.0 - 1.0,
-                    1.0 - image.y.toDouble() * 2.0,
+                    (image.x.toDouble() * 2.0 - 1.0) * xScale,
+                    (1.0 - image.y.toDouble() * 2.0) * yScale,
                     world.z.toDouble() * 0.65
                 ),
                 confidence = confidence.toDouble(),
