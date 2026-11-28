@@ -198,7 +198,7 @@ internal class ScreenCaptureAnalysisService : Service() {
                                 if (LocalLlmRuntime.isReady()) {
                                     LocalLlmRuntime.analyzeGarmentTeam(
                                         "التصميم المختار", overlayColorHex, overlayStyle.name, bodyTeamReport
-                                    ).joinToString("\\n") { (role, report) -> "$role: $report" }
+                                    ).joinToString("\n") { (role, report) -> "$role: $report" }
                                 } else {
                                     "الذكاء المحلي Qwen غير مفعّل: نزّل النموذج مرة واحدة من داخل VIP X لتشغيل المراجعة الذكية."
                                 }
