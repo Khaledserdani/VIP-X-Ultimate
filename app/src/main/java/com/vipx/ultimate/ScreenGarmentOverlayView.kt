@@ -11,18 +11,27 @@ import android.view.View
 internal class ScreenGarmentOverlayView(context: Context) : View(context) {
     private var points: FloatArray? = null
     private var contourPoints: FloatArray? = null
+    private var legContourPoints: List<FloatArray> = emptyList()
     private var garmentColor = Color.WHITE
     private var garmentStyle = SheerGarmentStyle.CHIFFON_OVERLAY
 
     fun clear() {
         points = null
         contourPoints = null
+        legContourPoints = emptyList()
         postInvalidateOnAnimation()
     }
 
-    fun update(vertices: FloatArray, colorHex: String, style: SheerGarmentStyle, contour: FloatArray? = null) {
+    fun update(
+        vertices: FloatArray,
+        colorHex: String,
+        style: SheerGarmentStyle,
+        contour: FloatArray? = null,
+        legs: List<FloatArray> = emptyList()
+    ) {
         points = vertices.copyOf()
         contourPoints = contour?.takeIf { it.size >= 24 }?.copyOf()
+        legContourPoints = legs.filter { it.size >= 12 && it.size % 2 == 0 }.map { it.copyOf() }
         garmentColor = runCatching { Color.parseColor(colorHex) }.getOrDefault(Color.WHITE)
         garmentStyle = style
         postInvalidateOnAnimation()
@@ -102,6 +111,19 @@ internal class ScreenGarmentOverlayView(context: Context) : View(context) {
             canvas.drawPath(arm,bodyFill); canvas.drawPath(arm,seam)
         }
         sleeve(0,2,4); sleeve(1,3,5)
+        val legPaths = legContourPoints.map { coords ->
+            Path().apply {
+                moveTo(coords[0].coerceIn(0f,1f)*w, coords[1].coerceIn(0f,1f)*h)
+                for (i in 2 until coords.size step 2) {
+                    lineTo(coords[i].coerceIn(0f,1f)*w, coords[i+1].coerceIn(0f,1f)*h)
+                }
+                close()
+            }
+        }
+        legPaths.forEach { path ->
+            canvas.drawPath(path, bodyFill)
+            canvas.drawPath(path, seam)
+        }
         val texture = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.argb(if (garmentStyle == SheerGarmentStyle.LACE_OVERLAY) 135 else 78, 255, 255, 255)
             style = Paint.Style.STROKE
@@ -142,5 +164,19 @@ internal class ScreenGarmentOverlayView(context: Context) : View(context) {
             }
         }
         canvas.restoreToCount(save)
+        // Fabric detail is clipped independently to each leg panel.
+        legPaths.forEach { path ->
+            val legSave = canvas.save()
+            canvas.clipPath(path)
+            val bounds = android.graphics.RectF()
+            path.computeBounds(bounds, true)
+            val step = (w / 34f).coerceAtLeast(2.5f)
+            var xPos = bounds.left - bounds.height
+            while (xPos < bounds.right + bounds.height) {
+                canvas.drawLine(xPos, bounds.bottom, xPos + bounds.height, bounds.top, texture)
+                xPos += step
+            }
+            canvas.restoreToCount(legSave)
+        }
     }
 }
