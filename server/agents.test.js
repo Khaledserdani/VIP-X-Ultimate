@@ -57,3 +57,19 @@ test("coordinator quota failure preserves four completed agent reports", async (
   assert.match(result.decision, /تعذر تشغيل المنسّق/);
   assert.match(result.decision, /تقرير مكتمل/);
 });
+
+
+test("the four agents are dedicated only to virtual garment try-on", async () => {
+  const prompts = [];
+  const askAI = async messages => {
+    prompts.push(messages);
+    return "تقرير تجربة الملابس";
+  };
+  const result = await runVipTeam({ goal: "اختبار ملاءمة لباس" }, askAI, null);
+  assert.deepEqual(AGENTS.map(agent => agent.id), ["fit", "fabric", "motion", "quality"]);
+  assert.equal(result.team.length, 4);
+  const specialistPrompts = prompts.slice(0, 4).map(messages => messages[0].content);
+  assert.ok(specialistPrompts.every(prompt => prompt.includes("حصراً في ميزة تجربة الملابس")));
+  assert.ok(specialistPrompts.some(prompt => prompt.includes("البطانة")));
+  assert.ok(specialistPrompts.some(prompt => prompt.includes("تتبع وضعية الجسم")));
+});
