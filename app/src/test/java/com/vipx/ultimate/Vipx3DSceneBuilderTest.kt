@@ -20,26 +20,21 @@ class Vipx3DSceneBuilderTest {
         return ArticulatedRig3D(joints, ArticulatedRig3D.humanBoneLayout, 100_000_000L)
     }
 
-    @Test fun sceneContainsValidOpaqueLiningAndSeparateOuterFabricMeshes() {
+    @Test fun sceneKeepsOriginalSourceVisibleWithoutForcedOpaqueBodyLining() {
         val meshes = Vipx3DSceneBuilder.build(rig()).garmentMeshes
-        val lining = meshes.filter { it.sourceBone.startsWith("lining-") }
-        val outer = meshes.filter { it.sourceBone.startsWith("garment-") }
-        assertTrue(lining.isNotEmpty())
-        assertTrue(outer.isNotEmpty())
-        assertTrue(lining.all { it.validate().isEmpty() })
-        assertTrue(outer.all { it.validate().isEmpty() })
-        assertTrue(lining.any { it.sourceBone == "lining-torso" })
-        assertTrue(outer.any { it.sourceBone == "garment-shell" })
+        assertTrue(meshes.none { it.sourceBone.startsWith("lining-") })
+        assertTrue(meshes.any { it.sourceBone == "garment-shell" })
+        assertTrue(meshes.all { it.validate().isEmpty() })
     }
 
-    @Test fun liningAndOuterShellFollowTheSameUpdatedRig() {
+    @Test fun outerGarmentShellFollowsTheUpdatedTrackedRig() {
         val first = rig()
         val moved = first.copy(joints = first.joints.toMutableMap().apply {
             val shoulder = getValue("leftShoulder")
             put("leftShoulder", shoulder.copy(position = shoulder.position + Vec3(-0.04, 0.02, 0.01)))
         })
-        val firstLining = Vipx3DSceneBuilder.build(first).garmentMeshes.single { it.sourceBone == "lining-torso" }
-        val movedLining = Vipx3DSceneBuilder.build(moved).garmentMeshes.single { it.sourceBone == "lining-torso" }
-        assertNotEquals(firstLining.vertices[96].x, movedLining.vertices[96].x, 1e-8)
+        val firstShell = Vipx3DSceneBuilder.build(first).garmentMeshes.single { it.sourceBone == "garment-shell" }
+        val movedShell = Vipx3DSceneBuilder.build(moved).garmentMeshes.single { it.sourceBone == "garment-shell" }
+        assertNotEquals(firstShell.vertices[96].x, movedShell.vertices[96].x, 1e-8)
     }
 }
