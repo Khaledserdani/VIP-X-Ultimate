@@ -49,8 +49,9 @@ internal object BodyAwareGarmentTeam {
             append("%.1f".format(motion.torsoLeanDegrees))
             append(" درجة.")
             metrics?.let {
-                append(" ميل الكتفين %.1f°، ميل الوركين %.1f°، ثني المرفقين ")
-                append("%.1f°".format(it.shoulderTiltDegrees))
+                append(" ميل الكتفين %.1f°، ميل الوركين %.1f°، ثني المرفق الأيسر ")
+                    .append("%.1f°".format(it.shoulderTiltDegrees))
+                append(" ثني المرفق الأيمن ")
                 append(" / ")
                 append(it.rightElbowFlexionDegrees?.let { v -> "%.1f°".format(v) } ?: "غير متاح")
                 append(".")
