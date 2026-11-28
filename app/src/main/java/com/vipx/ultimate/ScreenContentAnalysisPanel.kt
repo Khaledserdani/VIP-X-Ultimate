@@ -21,6 +21,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -86,6 +87,17 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
         onDispose { runCatching { context.unregisterReceiver(receiver) } }
+    }
+
+    LaunchedEffect(garmentEnabled, running, selectedGarmentColorHex, selectedGarmentStyle) {
+        if (running) {
+            val overlayIntent = Intent(context, ScreenCaptureAnalysisService::class.java).apply {
+                action = if (garmentEnabled) ScreenCaptureAnalysisService.ACTION_OVERLAY_ON else ScreenCaptureAnalysisService.ACTION_OVERLAY_OFF
+                putExtra(ScreenCaptureAnalysisService.EXTRA_GARMENT_COLOR, selectedGarmentColorHex)
+                putExtra(ScreenCaptureAnalysisService.EXTRA_GARMENT_STYLE, selectedGarmentStyle.name)
+            }
+            runCatching { context.startService(overlayIntent) }
+        }
     }
 
     Card(
