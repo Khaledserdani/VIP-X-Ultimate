@@ -30,7 +30,7 @@ class PoseGarmentRigTest {
         val before = original.imageLandmarks.toList()
         val mesh = PoseGarmentRig.build(original)
         assertTrue(mesh.valid)
-        assertEquals(13, mesh.vertices.size)
+        assertEquals(17, mesh.vertices.size)
         assertEquals(2, mesh.legContours.size)
         assertTrue(mesh.legContours.all { it.size == 6 })
         assertEquals(listOf(0, 1, 2, 3, 4, 5, 8, 9), mesh.bodyAnchorIndices)
@@ -95,6 +95,27 @@ class PoseGarmentRigTest {
         assertTrue(kotlin.math.abs(mesh.vertices[6].y - mesh.vertices[7].y) > 0.01f)
         assertTrue(kotlin.math.abs(mesh.vertices[11].y - mesh.vertices[12].y) > 0.005f)
         assertEquals(13, mesh.vertices.size)
+    }
+
+    @Test fun chestAbdomenAndSeatAnchorsFollowTorsoBendIndependently() {
+        val original = frame()
+        val points = original.imageLandmarks.toMutableList()
+        points[11] = points[11].copy(x = 0.34f, y = 0.18f)
+        points[12] = points[12].copy(x = 0.63f, y = 0.24f)
+        points[23] = points[23].copy(x = 0.41f, y = 0.67f)
+        points[24] = points[24].copy(x = 0.66f, y = 0.75f)
+        val mesh = PoseGarmentRig.build(original.copy(imageLandmarks = points))
+        assertTrue(mesh.valid)
+        assertEquals(17, mesh.vertices.size)
+        // Chest (11,12), abdomen (13,14) and seat (15,16) each
+        // remain attached to their own left/right torso side.
+        for ((leftIndex, rightIndex) in listOf(11 to 12, 13 to 14, 15 to 16)) {
+            assertTrue(mesh.vertices[leftIndex].x < mesh.vertices[rightIndex].x)
+            assertTrue(mesh.vertices[leftIndex].y.isFinite())
+            assertTrue(mesh.vertices[rightIndex].y.isFinite())
+        }
+        assertTrue("abdomen must lie between chest and pelvis",
+            mesh.vertices[13].y < mesh.vertices[15].y)
     }
 
     @Test fun keepsTorsoVisibleInNearProfileTurnWhenMaskIsAvailable() {
