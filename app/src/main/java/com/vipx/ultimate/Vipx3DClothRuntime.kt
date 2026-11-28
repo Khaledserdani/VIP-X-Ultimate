@@ -23,13 +23,23 @@ internal class Vipx3DClothRuntime(
     private var back: PanelState? = null
     private val limbPanels = mutableMapOf<String, PanelState>()
     private var previousTimestampMs: Long = -1L
+    private var motionGravity = Vec3(0.0, -1.8, 0.0)
 
     init {
         require(rows >= 3 && columns >= 3)
     }
 
-    fun update(rig: ArticulatedRig3D): List<TriangleMesh3D> {
+    fun update(rig: ArticulatedRig3D, motion: BodyMotionEvent = BodyMotionEvent.STANDING): List<TriangleMesh3D> {
         require(rig.validate().isEmpty())
+        motionGravity = when (motion) {
+            BodyMotionEvent.JUMP_ASCENT -> Vec3(0.0, -1.15, 0.0)
+            BodyMotionEvent.AIRBORNE -> Vec3(0.0, -2.35, 0.0)
+            BodyMotionEvent.LANDING -> Vec3(0.0, -3.2, 0.0)
+            BodyMotionEvent.FALLING -> Vec3(0.0, -3.8, 0.0)
+            BodyMotionEvent.RECOVERING -> Vec3(0.0, -2.4, 0.0)
+            BodyMotionEvent.MOVING -> Vec3(0.0, -1.9, 0.0)
+            else -> Vec3(0.0, -1.8, 0.0)
+        }
         val chest = rig.joints.getValue("chest").position
         val pelvis = rig.joints.getValue("pelvis").position
         val leftShoulder = rig.joints.getValue("leftShoulder").position
@@ -104,6 +114,7 @@ internal class Vipx3DClothRuntime(
         back = null
         limbPanels.clear()
         previousTimestampMs = -1L
+        motionGravity = Vec3(0.0, -1.8, 0.0)
     }
 
     private fun advance(
@@ -138,7 +149,7 @@ internal class Vipx3DClothRuntime(
         val result = GarmentClothSolver3D.step(
             vertices = vertices,
             constraints = constraints,
-            gravity = Vec3(0.0, -1.8, 0.0),
+            gravity = motionGravity,
             deltaSeconds = dt,
             damping = 0.988,
             iterations = 7,
