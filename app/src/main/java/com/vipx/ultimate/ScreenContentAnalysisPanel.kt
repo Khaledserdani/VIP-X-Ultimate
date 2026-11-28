@@ -125,17 +125,12 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
         ) {
             Text("تحليل الأجسام على الشاشة • بث مباشر", color = Color(0xFF43E0C6))
             Text(
-                "تظهر معاينة الملابس الافتراضية فوق التطبيق المفتوح وتتبع نقاط الجسم. يلزم إذن Android لمشاركة الشاشة، وإذن الظهور فوق التطبيقات، وتأكيد موافقة صاحب البث. المعالجة محلية ولا تُحفظ الإطارات أو تُرسل. قد تمنع التطبيقات المحمية الالتقاط.",
+                "أرسل طلب الموافقة بنفسك خارج التطبيق. بعد وصول الموافقة ارجع واضغط «واصل» ليبدأ التحليل والمعاينة. الضغط على الزر يعني أنك تؤكد وصول موافقة صريحة من مضيف بالغ. إذن Android لمشاركة الشاشة يظهر عند الحاجة.",
                 color = Color(0xFFA8B9CA)
             )
-            if (garmentEnabled) {
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Checkbox(checked = hostConsentConfirmed, onCheckedChange = { hostConsentConfirmed = it })
-                    Text("أكدت أن صاحب البث بالغ ووافق صراحةً على تجربة تبديل الملابس الافتراضية", color = Color.White)
-                }
-            }
             Button(
                 onClick = {
+                    if (garmentEnabled) hostConsentConfirmed = true
                     if (garmentEnabled && !Settings.canDrawOverlays(context)) {
                         status = "اسمح لـ VIP X بالظهور فوق التطبيقات، ثم ارجع واضغط الزر مرة أخرى"
                         context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName)))
@@ -144,10 +139,10 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
                         consentLauncher.launch(manager.createScreenCaptureIntent())
                     }
                 },
-                enabled = activity != null && !running && (!garmentEnabled || hostConsentConfirmed),
+                enabled = activity != null && !running,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(if (garmentEnabled) "تشغيل المعاينة فوق التطبيقات الأخرى" else "مشاركة الشاشة وتحليل الأجسام")
+                Text(if (garmentEnabled) "واصل — بدء التجربة" else "مشاركة الشاشة وتحليل الأجسام")
             }
             OutlinedButton(
                 onClick = {
