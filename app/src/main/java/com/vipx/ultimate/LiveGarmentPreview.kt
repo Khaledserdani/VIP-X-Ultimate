@@ -14,7 +14,13 @@ import androidx.compose.ui.unit.dp
 
 /** Live garment mesh preview; opaque lining with a subtle sheer-fabric texture. */
 @Composable
-internal fun LiveGarmentPreview(vertices: FloatArray?, colorHex: String, style: SheerGarmentStyle, contour: FloatArray? = null) {
+internal fun LiveGarmentPreview(
+    vertices: FloatArray?,
+    colorHex: String,
+    style: SheerGarmentStyle,
+    contour: FloatArray? = null,
+    legContours: List<FloatArray> = emptyList()
+) {
     Canvas(Modifier.fillMaxWidth().height(220.dp)) {
         if (vertices == null || vertices.size < 22) return@Canvas
         fun p(i: Int): Offset = Offset(
@@ -77,6 +83,19 @@ internal fun LiveGarmentPreview(vertices: FloatArray?, colorHex: String, style: 
             drawPath(shape, outline, style = Stroke(width = 1.5.dp.toPx()))
         }
         sleeve(0, 2, 4); sleeve(1, 3, 5)
+        val legPaths = legContours.filter { it.size >= 12 && it.size % 2 == 0 }.map { coords ->
+            Path().apply {
+                moveTo(coords[0].coerceIn(0f,1f)*size.width, coords[1].coerceIn(0f,1f)*size.height)
+                for (i in 2 until coords.size step 2) {
+                    lineTo(coords[i].coerceIn(0f,1f)*size.width, coords[i+1].coerceIn(0f,1f)*size.height)
+                }
+                close()
+            }
+        }
+        legPaths.forEach { path ->
+            drawPath(path, base)
+            drawPath(path, outline, style = Stroke(width = 1.5.dp.toPx()))
+        }
         val alpha = when (style) {
             SheerGarmentStyle.LACE_OVERLAY -> .34f
             SheerGarmentStyle.MESH_PANEL -> .22f
@@ -124,6 +143,19 @@ internal fun LiveGarmentPreview(vertices: FloatArray?, colorHex: String, style: 
                         drawLine(Color.Black.copy(alpha = .08f), Offset(p(0).x + offset + size.width, p(0).y), Offset(p(0).x + offset, p(8).y), 1.dp.toPx())
                         offset += step
                     }
+                }
+            }
+        }
+        // A restrained diagonal weave keeps fabric detail visible on trousers
+        // and leg panels as well as on the torso.
+        legPaths.forEach { path ->
+            clipPath(path) {
+                val step = 8.dp.toPx()
+                var x = -size.height
+                while (x < size.width * 2f) {
+                    drawLine(Color.White.copy(alpha = alpha * .65f),
+                        Offset(x, size.height), Offset(x + size.height, 0f), 1.dp.toPx())
+                    x += step
                 }
             }
         }
