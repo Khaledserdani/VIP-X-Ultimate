@@ -61,6 +61,8 @@ internal fun LiveCameraPanel(
     var detected by remember { mutableStateOf(false) }
     var meshVertices by remember { mutableStateOf<FloatArray?>(null) }
     var meshTriangles by remember { mutableStateOf<IntArray?>(null) }
+    var liningTriangles by remember { mutableStateOf<IntArray?>(null) }
+    var outerTriangles by remember { mutableStateOf<IntArray?>(null) }
     val permissionRequest = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -96,6 +98,8 @@ internal fun LiveCameraPanel(
                         detected = false
                         meshVertices = null
                         meshTriangles = null
+                        liningTriangles = null
+                        outerTriangles = null
                         status = "تم إيقاف الكاميرا والتحليل."
                     },
                     modifier = Modifier.fillMaxWidth()
@@ -111,14 +115,18 @@ internal fun LiveCameraPanel(
                     onStatus = { status = it },
                     onDetection = { detected = it },
                     onBodyAnalysis = onBodyAnalysis,
-                    onGeometry = { vertices, triangles ->
+                    onGeometry = { vertices, triangles, lining, outer ->
                         meshVertices = vertices
                         meshTriangles = triangles
+                        liningTriangles = lining
+                        outerTriangles = outer
                     }
                     )
                     if (garmentEnabled && meshVertices != null && meshTriangles != null) {
                         Vipx3DPreview(
                             meshVertices, meshTriangles, garmentColorHex, garmentStyle,
+                            liningIndices = liningTriangles,
+                            outerIndices = outerTriangles,
                             modifier = Modifier.matchParentSize()
                         )
                     }
@@ -139,7 +147,7 @@ private fun CameraXLivePreview(
     onStatus: (String) -> Unit,
     onDetection: (Boolean) -> Unit,
     onBodyAnalysis: (String) -> Unit,
-    onGeometry: (FloatArray?, IntArray?) -> Unit
+    onGeometry: (FloatArray?, IntArray?, IntArray?, IntArray?) -> Unit
 ) {
     val context = activity.applicationContext
     val previewView = remember { PreviewView(activity).apply {
@@ -172,10 +180,10 @@ private fun CameraXLivePreview(
                     if (bodyReport.isNotBlank()) latestBodyAnalysisCallback(bodyReport)
                     if (!poseFound) {
                         onStatus("الكاميرا تعمل • لم تُكتشف وضعية جسم موثوقة")
-                        onGeometry(null, null)
+                        onGeometry(null, null, null, null)
                     } else {
                         onStatus("الكاميرا تعمل • ${motion?.arabicLabel ?: "تتبع الجسم"} • تحديث اللباس ثلاثي الأبعاد")
-                        if (geometry != null) onGeometry(geometry.vertices, geometry.triangles)
+                        if (geometry != null) onGeometry(geometry.vertices, geometry.triangles, geometry.liningTriangles, geometry.outerTriangles)
                     }
                 }
             },
