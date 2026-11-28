@@ -142,7 +142,8 @@ private fun VipBuilderScreen(){
     var autoStartTryOnRequest by remember { mutableIntStateOf(0) }
     var selectedInputSource by remember { mutableStateOf("screen") }
     var modelStatus by remember { mutableStateOf("الذكاء المحلي: يتحقق من توفر النموذج على الهاتف") }
-    var aiAdvice by remember { mutableStateOf("في انتظار أول إطار جسم لتحليل الملاءمة والحركة فعلياً") }
+    var aiAdvice by remember { mutableStateOf("") }
+    var bodyTeamLiveReport by remember { mutableStateOf("في انتظار أول إطار جسم لتحليل الملاءمة والحركة فعلياً") }
     var llmAnalysisStartedForGarment by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -159,7 +160,7 @@ private fun VipBuilderScreen(){
     }
 
     val onLiveBodyAnalysis: (String) -> Unit = { liveReport ->
-        aiAdvice = liveReport
+        bodyTeamLiveReport = liveReport
         if (LocalLlmRuntime.isReady() && !llmAnalysisStartedForGarment) {
             llmAnalysisStartedForGarment = true
             scope.launch {
@@ -281,7 +282,8 @@ private fun VipBuilderScreen(){
                 garmentEnabled = true
                 autoStartTryOnRequest++
                 llmAnalysisStartedForGarment = false
-                aiAdvice = "تم اعتماد التصميم؛ المساعدون ينتظرون بيانات الجسم الحية."
+                bodyTeamLiveReport = "تم اعتماد التصميم؛ المساعدون ينتظرون بيانات الجسم الحية."
+                aiAdvice = ""
             })
 
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -320,7 +322,8 @@ private fun VipBuilderScreen(){
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("المعالجة الذكية", color = Mint, fontWeight = FontWeight.Bold)
                     Text(modelStatus, color = Soft, fontSize = 11.sp)
-                    Text(aiAdvice, color = Color.White, fontSize = 11.sp)
+                    Text(bodyTeamLiveReport, color = Color.White, fontSize = 11.sp)
+                    if (aiAdvice.isNotBlank()) Text("مراجعة النموذج المحلي:\n$aiAdvice", color = Color.White, fontSize = 11.sp)
                     Text("المساعدون المتخصصون: القياس والملاءمة • القماش والبطانة • الحركة والتتبع • الاختبار والجودة", color = Soft, fontSize = 11.sp)
                 }
             }
