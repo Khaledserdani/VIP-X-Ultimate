@@ -41,8 +41,16 @@ internal object PoseGarmentRig {
         if (torsoPoints.any { !validPoint(it, MIN_CONFIDENCE) }) {
             return invalid("نقاط الكتفين أو الوركين غير واضحة")
         }
-        val shoulderWidth = kotlin.math.abs(rightShoulder.x - leftShoulder.x)
-        val hipWidth = kotlin.math.abs(rightHip.x - leftHip.x)
+        // Measure projected shoulder/hip span in 2D, not X alone.
+        // During a horizontal fall or a rotated jump, the span may be vertical.
+        val shoulderWidth = kotlin.math.hypot(
+            (rightShoulder.x - leftShoulder.x).toDouble(),
+            (rightShoulder.y - leftShoulder.y).toDouble()
+        ).toFloat()
+        val hipWidth = kotlin.math.hypot(
+            (rightHip.x - leftHip.x).toDouble(),
+            (rightHip.y - leftHip.y).toDouble()
+        ).toFloat()
         // In a side-on turn, left/right landmarks can nearly overlap in screen X.
         // When a valid segmentation mask exists, let its visible silhouette carry
         // the width instead of rejecting the whole torso as a zero-width pose.
