@@ -312,9 +312,11 @@ private fun VipBuilderScreen(loadApps:()->List<InstalledApp>){
                         TextButton(onClick = {
                             adultModeEnabled = true
                             coverageEnabled = true
+                            garmentEnabled = true
                             tryOnPrefs.edit().putBoolean("adult_mode_enabled", true)
                                 .putBoolean("coverage_enabled", true).apply()
                             showAdultConfirmation = false
+                            status = "تم تفعيل +18 والتغطية؛ اختر تصميماً من مجموعة البالغين ثم ابدأ جلسة تحليل الشاشة بموافقة Android"
                         }) { Text("أؤكد، تشغيل") }
                     },
                     dismissButton = {
@@ -327,10 +329,10 @@ private fun VipBuilderScreen(loadApps:()->List<InstalledApp>){
             VideoPoseAnalysisPanel(selectedGarmentColorHex, selectedGarmentStyle, liveGarmentEnabled)
             ScreenContentAnalysisPanel(selectedGarmentColorHex, selectedGarmentStyle, liveGarmentEnabled)
             LiveCameraPanel(liveGarmentEnabled, selectedGarmentColorHex, selectedGarmentStyle)
-            SheerGarmentPicker(onConfirm = { garmentName, colorName, colorHex, style ->
+            SheerGarmentPicker(adultModeEnabled = adultModeEnabled, onConfirm = { garmentName, colorName, colorHex, style ->
                 selectedGarmentColorHex = colorHex
                 selectedGarmentStyle = style
-                status = "تم اعتماد $garmentName باللون $colorName كإعداد اختياري للمعاينة"
+                status = "تم اعتماد $garmentName باللون $colorName؛ سيُستخدم في المعاينة المحلية"
             })
             Card(colors=CardDefaults.cardColors(containerColor=Panel),shape=RoundedCornerShape(18.dp)){
                 Column(Modifier.fillMaxWidth().padding(13.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -642,9 +644,12 @@ private fun VipBuilderScreen(loadApps:()->List<InstalledApp>){
 
 
 @Composable
-private fun SheerGarmentPicker(onConfirm: (String, String, String, SheerGarmentStyle) -> Unit) {
-    val presets = SheerGarmentCatalog.presets
-    var selectedId by remember { mutableStateOf(presets.first().id) }
+private fun SheerGarmentPicker(
+    adultModeEnabled: Boolean,
+    onConfirm: (String, String, String, SheerGarmentStyle) -> Unit
+) {
+    val presets = if (adultModeEnabled) SheerGarmentCatalog.adultPresets else SheerGarmentCatalog.presets
+    var selectedId by remember(adultModeEnabled) { mutableStateOf(presets.first().id) }
     var selectedColor by remember { mutableStateOf(ModernGarmentColor.WHITE) }
     val selected = presets.firstOrNull { it.id == selectedId } ?: presets.first()
     val colors = ModernGarmentColor.values().toList()
@@ -652,8 +657,16 @@ private fun SheerGarmentPicker(onConfirm: (String, String, String, SheerGarmentS
 
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
         Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("معرض الألبسة الشفافة المظهر", color = Mint, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-            Text("اختر التصميم أولاً، ثم اللون، وشاهد المعاينة قبل اعتماد الاختيار.", color = Soft, fontSize = 11.sp)
+            Text(
+                if (adultModeEnabled) "مجموعة أزياء +18 للبالغين"
+                else "معرض الألبسة العادية",
+                color = Mint, fontWeight = FontWeight.Bold, fontSize = 17.sp
+            )
+            Text(
+                if (adultModeEnabled) "ثلاثة تصاميم للبالغين ببطانة معتمة؛ اختيار التصميم يغيّر لون وخامة المعاينة الحية."
+                else "اختر التصميم واللون ثم اعتمد الاختيار للمعاينة.",
+                color = Soft, fontSize = 11.sp
+            )
             LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 items(presets, key = { it.id }) { garment ->
                     val active = garment.id == selectedId
