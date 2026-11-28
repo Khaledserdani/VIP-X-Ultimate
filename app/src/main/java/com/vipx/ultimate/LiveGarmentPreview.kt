@@ -156,6 +156,7 @@ internal fun LiveGarmentPreview(
                         offset += step
                     }
                 }
+                SheerGarmentStyle.OPAQUE_SWIMWEAR -> Unit
             }
         }
         // A restrained diagonal weave keeps fabric detail visible on trousers
