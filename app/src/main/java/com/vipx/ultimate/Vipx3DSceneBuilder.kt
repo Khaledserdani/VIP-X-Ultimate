@@ -42,6 +42,16 @@ internal object Vipx3DSceneBuilder {
                 a, b, bone.radiusMetres + garmentEase, "garment-${bone.name}", 16
             )?.let(garment::add)
         }
+        // Joint caps overlap adjacent limb volumes so bends do not expose open tube ends.
+        rig.joints.values.forEach { joint ->
+            val connectedRadius = rig.bones
+                .filter { it.parentJoint == joint.name || it.childJoint == joint.name }
+                .maxOfOrNull { it.radiusMetres } ?: 0.045
+            BodyVolumeMeshBuilder3D.buildSphere(
+                joint.position, connectedRadius + garmentEase,
+                "garment-joint-${joint.name}", 8, 12
+            )?.let(garment::add)
+        }
         BodyVolumeMeshBuilder3D.buildTorso(sections, 24, garmentEase)?.let(garment::add)
         return Vipx3DScene(body, garment)
     }
