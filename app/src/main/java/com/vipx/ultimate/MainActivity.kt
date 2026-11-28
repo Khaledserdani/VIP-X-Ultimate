@@ -191,14 +191,17 @@ private fun VipBuilderScreen(loadApps:()->List<InstalledApp>){
                 }
                 Icon(Icons.Default.Android,null,tint=Mint,modifier=Modifier.size(34.dp))
             }
+            Text("مصادر تحليل الجسم", color = Mint, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("ابدأ باختيار صورة أو فيديو، أو فعّل تحليل الشاشة أثناء عرض بث مسموح به. لا تحتاج لاختيار لون أو لباس لبدء التحليل.", color = Soft, fontSize = 12.sp)
+            ImagePoseAnalysisPanel(selectedGarmentColorHex, selectedGarmentStyle)
+            VideoPoseAnalysisPanel(selectedGarmentColorHex, selectedGarmentStyle)
+            ScreenContentAnalysisPanel()
+            LiveCameraPanel()
             SheerGarmentPicker(onConfirm = { garmentName, colorName, colorHex, style ->
                 selectedGarmentColorHex = colorHex
                 selectedGarmentStyle = style
-                status = "تم اعتماد $garmentName باللون $colorName كاختيار للمعاينة"
+                status = "تم اعتماد $garmentName باللون $colorName كإعداد اختياري للمعاينة"
             })
-            VideoPoseAnalysisPanel(selectedGarmentColorHex, selectedGarmentStyle)
-            LiveCameraPanel()
-            ScreenContentAnalysisPanel()
             Card(colors=CardDefaults.cardColors(containerColor=Panel),shape=RoundedCornerShape(18.dp)){
                 Column(Modifier.fillMaxWidth().padding(13.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                     Text("1 • اختر التطبيق المثبّت",color=Color.White,fontWeight=FontWeight.Bold)
