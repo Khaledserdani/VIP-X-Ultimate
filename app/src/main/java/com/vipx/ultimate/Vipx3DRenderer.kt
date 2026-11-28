@@ -54,7 +54,7 @@ internal class Vipx3DRenderer : GLSurfaceView.Renderer {
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
         GLES30.glViewport(0, 0, width, height)
         val safeHeight = height.coerceAtLeast(1)
-        Matrix.perspectiveM(projection, 0, 38f, width.toFloat() / safeHeight, 0.05f, 20f)
+        Matrix.orthoM(projection, 0, -1f, 1f, -1f, 1f, 0.05f, 20f)
         Matrix.setLookAtM(view, 0, 0f, 0.0f, 2.8f, 0f, 0f, 0f, 0f, 1f, 0f)
     }
 
