@@ -6,7 +6,7 @@ internal data class Vipx3DScene(
     val garmentMeshes: List<TriangleMesh3D>
 )
 
-/** Separate opaque inner lining and translucent fashion fabric, both attached to the tracked 3D rig. */
+/** Track the garment shell over the source frame without adding an artificial full-body coverage layer. */
 internal object Vipx3DSceneBuilder {
     fun build(rig: ArticulatedRig3D, garmentEase: Double = 0.018): Vipx3DScene {
         require(rig.validate().isEmpty())
@@ -27,22 +27,10 @@ internal object Vipx3DSceneBuilder {
             TorsoCrossSection3D(center, halfWidth, halfWidth * 0.34)
         }
         BodyVolumeMeshBuilder3D.buildTorso(sections, 24)?.let(body::add)
-        val linerEase = garmentEase * 0.45
         val garment = mutableListOf<TriangleMesh3D>()
 
-        // The inner shell remains opaque under every sheer-look material.
-        rig.bones.forEach { bone ->
-            val a = rig.joints.getValue(bone.parentJoint).position
-            val b = rig.joints.getValue(bone.childJoint).position
-            BodyVolumeMeshBuilder3D.buildBone(a, b, bone.radiusMetres + linerEase, "lining-" + bone.name, 16)?.let(garment::add)
-        }
-        rig.joints.values.forEach { joint ->
-            val radius = rig.bones.filter { it.parentJoint == joint.name || it.childJoint == joint.name }
-                .maxOfOrNull { it.radiusMetres } ?: 0.045
-            BodyVolumeMeshBuilder3D.buildSphere(joint.position, radius + linerEase,
-                "lining-joint-" + joint.name, 8, 12)?.let(garment::add)
-        }
-        BodyVolumeMeshBuilder3D.buildTorso(sections, 24, linerEase, "lining-torso")?.let(garment::add)
+        // Do not synthesize a full-body opaque layer: the original captured frame remains visible
+        // wherever the selected translucent garment allows it. No body/skin reconstruction occurs.
 
         // The outer fabric follows the same rig but is rendered with a sheer alpha and pattern.
         rig.bones.forEach { bone ->
