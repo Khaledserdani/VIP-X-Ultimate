@@ -321,7 +321,7 @@ internal class ScreenCaptureAnalysisService : Service() {
         if (showGarmentOverlay) Handler(mainLooper).post {
             val activeOverlay = overlayView
             if (garmentVertices != null) {
-                if (garmentRig3D != null) activeOverlay?.update3D(garmentRig3D)
+                if (garmentRig3D != null) activeOverlay?.update3D(garmentRig3D, overlayColorHex, overlayStyle)
                 else activeOverlay?.update2D(garmentVertices, overlayColorHex, overlayStyle, garmentContour, garmentLegs)
             } else {
                 // Remove stale garment pixels as soon as the body-tracking hold expires.
