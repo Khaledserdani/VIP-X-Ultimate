@@ -55,6 +55,9 @@ internal class ScreenCaptureAnalysisService : Service() {
         const val EXTRA_SHOW_OVERLAY = "show_garment_overlay"
         const val EXTRA_GARMENT_COLOR = "garment_color"
         const val EXTRA_GARMENT_STYLE = "garment_style"
+        private const val LIVE_TRYON_PREFS = "vipx_live_tryon_state"
+        private const val PREF_CAPTURE_ACTIVE = "screen_capture_active"
+        private const val PREF_OVERLAY_ENABLED = "garment_overlay_enabled"
         private const val CHANNEL_ID = "vipx_screen_analysis"
         private const val NOTIFICATION_ID = 7302
     }
@@ -92,12 +95,14 @@ internal class ScreenCaptureAnalysisService : Service() {
             ACTION_START -> startCapture(intent, startId)
             ACTION_OVERLAY_ON -> {
                 showGarmentOverlay = true
+                getSharedPreferences(LIVE_TRYON_PREFS, MODE_PRIVATE).edit().putBoolean(PREF_OVERLAY_ENABLED, true).apply()
                 overlayColorHex = intent.getStringExtra(EXTRA_GARMENT_COLOR) ?: overlayColorHex
                 overlayStyle = runCatching { SheerGarmentStyle.valueOf(intent.getStringExtra(EXTRA_GARMENT_STYLE) ?: overlayStyle.name) }.getOrDefault(overlayStyle)
                 attachGarmentOverlay()
             }
             ACTION_OVERLAY_OFF -> {
                 showGarmentOverlay = false
+                getSharedPreferences(LIVE_TRYON_PREFS, MODE_PRIVATE).edit().putBoolean(PREF_OVERLAY_ENABLED, false).apply()
                 detachGarmentOverlay()
             }
             else -> {
@@ -143,6 +148,7 @@ internal class ScreenCaptureAnalysisService : Service() {
             val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             val mediaProjection = manager.getMediaProjection(resultCode, resultData)
             projection = mediaProjection
+            getSharedPreferences(LIVE_TRYON_PREFS, MODE_PRIVATE).edit().putBoolean(PREF_CAPTURE_ACTIVE, true).putBoolean(PREF_OVERLAY_ENABLED, showGarmentOverlay).apply()
             mediaProjection.registerCallback(projectionCallback, Handler(mainLooper))
 
             // Keep the last body-anchored mesh through temporary missed detections; face visibility is irrelevant.
@@ -395,6 +401,7 @@ internal class ScreenCaptureAnalysisService : Service() {
         if (stopping) return
         stopping = true
         showGarmentOverlay = false
+        getSharedPreferences(LIVE_TRYON_PREFS, MODE_PRIVATE).edit().putBoolean(PREF_CAPTURE_ACTIVE, false).putBoolean(PREF_OVERLAY_ENABLED, false).apply()
         detachGarmentOverlay()
         previewClothRuntime.reset()
         runCatching { imageReader?.setOnImageAvailableListener(null, null) }
