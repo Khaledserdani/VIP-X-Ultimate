@@ -112,8 +112,9 @@ internal class Vipx3DRenderer : GLSurfaceView.Renderer {
         gpuMeshes.clear()
         val snapshot = sceneMeshes
         val revision = sceneRevision
-        snapshot.forEach { mesh ->
-            if (mesh.vertices.size > 65535) return@forEach
+        snapshot.forEach { sourceMesh ->
+            val chunks = Vipx3DMeshChunker.split(sourceMesh) ?: return@forEach
+            chunks.forEach { mesh ->
             val positions = FloatArray(mesh.vertices.size * 3)
             mesh.vertices.forEachIndexed { i, p ->
                 positions[i * 3] = p.x.toFloat()
@@ -143,6 +144,7 @@ internal class Vipx3DRenderer : GLSurfaceView.Renderer {
             }
             gpuMeshes += GpuMesh(floatBuffer(positions), floatBuffer(normals),
                 shortBuffer(indices), indices.size)
+            }
         }
         uploadedRevision = revision
     }
