@@ -59,7 +59,8 @@ internal class Vipx3DPreviewSurface(context: Context) : GLSurfaceView(context) {
         setBackgroundColor(android.graphics.Color.TRANSPARENT)
     }
 
-    fun showGeometry(vertices: FloatArray?, indices: IntArray?) {
+    fun showGeometry(vertices: FloatArray?, indices: IntArray?, colorHex: String, style: SheerGarmentStyle) {
+        sceneRenderer.setAppearance(colorHex, style)
         if (vertices == null || indices == null || vertices.size < 18 ||
             vertices.size % 3 != 0 || indices.size < 3 || indices.size % 3 != 0) {
             sceneRenderer.submitScene(emptyList())
@@ -99,11 +100,16 @@ internal class Vipx3DPreviewSurface(context: Context) : GLSurfaceView(context) {
 }
 
 @Composable
-internal fun Vipx3DPreview(vertices: FloatArray?, indices: IntArray?) {
+internal fun Vipx3DPreview(
+    vertices: FloatArray?,
+    indices: IntArray?,
+    colorHex: String,
+    style: SheerGarmentStyle
+) {
     val geometry = remember(vertices, indices) { vertices to indices }
     AndroidView(
         factory = { context -> Vipx3DPreviewSurface(context) },
-        update = { view -> view.showGeometry(geometry.first, geometry.second) },
+        update = { view -> view.showGeometry(geometry.first, geometry.second, colorHex, style) },
         modifier = Modifier.fillMaxWidth().height(230.dp)
     )
 }
