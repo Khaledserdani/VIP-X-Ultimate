@@ -170,7 +170,7 @@ internal class ScreenCaptureAnalysisService : Service() {
                     val motion = rig3D?.let { motionTracker.update(it) }
                     val bodyTeamReport = if (frame != null && rig3D != null && motion != null) {
                         BodyAwareGarmentTeam.analyze(frame, rig3D, overlayStyle, motion)
-                            .joinToString("\\n") { (role, report) -> "$role: $report" }
+                            .joinToString("\n") { (role, report) -> "$role: $report" }
                     } else ""
                     val freshVertices = mesh?.takeIf { it.valid }?.vertices
                         ?.flatMap { listOf(it.x, it.y) }?.toFloatArray()
