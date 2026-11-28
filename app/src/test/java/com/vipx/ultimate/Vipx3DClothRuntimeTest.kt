@@ -104,6 +104,16 @@ class Vipx3DClothRuntimeTest {
         hem.forEach { assertEquals(-0.25, it.y, 1e-6) }
     }
 
+    @Test fun jumpAndFallEventsChangeClothDynamics() {
+        val pose = rig(100_000_000L)
+        val standing = Vipx3DClothRuntime().update(pose, BodyMotionEvent.STANDING)
+        val jumping = Vipx3DClothRuntime().update(pose, BodyMotionEvent.JUMP_ASCENT)
+        val falling = Vipx3DClothRuntime().update(pose, BodyMotionEvent.FALLING)
+        val interior = 5 * 16 + 7
+        assertNotEquals(standing[0].vertices[interior].y, jumping[0].vertices[interior].y, 1e-12)
+        assertNotEquals(standing[0].vertices[interior].y, falling[0].vertices[interior].y, 1e-12)
+    }
+
     @Test fun resetStartsFreshClothState() {
         val runtime = Vipx3DClothRuntime()
         val first = runtime.update(rig(100_000_000L))
