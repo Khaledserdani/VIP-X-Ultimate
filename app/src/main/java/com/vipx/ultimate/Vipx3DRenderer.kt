@@ -69,7 +69,17 @@ internal class Vipx3DRenderer : GLSurfaceView.Renderer {
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
         GLES30.glViewport(0, 0, width, height)
-        Matrix.orthoM(projection, 0, -1f, 1f, -1f, 1f, 0.05f, 20f)
+        // Keep X/Y world units square on every preview aspect ratio.
+        // Expanding the longer axis avoids stretching the tracked body on phones.
+        val safeHeight = height.coerceAtLeast(1)
+        val aspect = width.coerceAtLeast(1).toFloat() / safeHeight.toFloat()
+        val halfWidth = if (aspect >= 1f) aspect else 1f
+        val halfHeight = if (aspect >= 1f) 1f else 1f / aspect
+        Matrix.orthoM(
+            projection, 0,
+            -halfWidth, halfWidth, -halfHeight, halfHeight,
+            0.05f, 20f
+        )
         Matrix.setLookAtM(view, 0, 0f, 0.0f, 2.8f, 0f, 0f, 0f, 0f, 1f, 0f)
     }
 
