@@ -181,12 +181,28 @@ internal class ScreenCaptureAnalysisService : Service() {
             try {
                 plane.buffer.rewind()
                 padded.copyPixelsFromBuffer(plane.buffer)
-                val frame = if (paddedWidth == image.width) padded
+                val cropped = if (paddedWidth == image.width) null
                     else Bitmap.createBitmap(padded, 0, 0, image.width, image.height)
+                val source = cropped ?: padded
                 try {
-                    processor?.submit(frame, SystemClock.elapsedRealtime())
+                    // Bound inference memory and latency on mid-range Android phones.
+                    val maxDimension = 640
+                    val scale = minOf(
+                        1f,
+                        maxDimension.toFloat() / maxOf(source.width, source.height)
+                    )
+                    val targetWidth = (source.width * scale).toInt().coerceAtLeast(1)
+                    val targetHeight = (source.height * scale).toInt().coerceAtLeast(1)
+                    val frame = if (targetWidth == source.width && targetHeight == source.height)
+                        source
+                    else Bitmap.createScaledBitmap(source, targetWidth, targetHeight, true)
+                    try {
+                        processor?.submit(frame, SystemClock.elapsedRealtime())
+                    } finally {
+                        if (frame !== source && !frame.isRecycled) frame.recycle()
+                    }
                 } finally {
-                    if (frame !== padded && !frame.isRecycled) frame.recycle()
+                    if (cropped != null && !cropped.isRecycled) cropped.recycle()
                 }
             } finally {
                 if (!padded.isRecycled) padded.recycle()
