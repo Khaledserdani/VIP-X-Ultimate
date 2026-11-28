@@ -219,6 +219,12 @@ internal object GarmentOverlayRenderer {
                 canvas.drawPath(panel,paint(105)); canvas.drawPath(leftSleeve,paint(235)); canvas.drawPath(rightSleeve,paint(235))
                 canvas.drawPath(panel,seam); canvas.drawPath(torso,seam)
             }
+            SheerGarmentStyle.OPAQUE_SWIMWEAR -> {
+                canvas.drawPath(torso, paint(255))
+                canvas.drawPath(leftSleeve, paint(255))
+                canvas.drawPath(rightSleeve, paint(255))
+                canvas.drawPath(torso, seam)
+            }
         }
         // Fabric micro-texture: clipped to the garment so details never spill onto the source frame.
         val textureSave = canvas.save()
