@@ -40,9 +40,10 @@ internal fun ImagePoseAnalysisPanel(selectedColorHex: String, selectedStyle: She
     var status by remember { mutableStateOf("اختر صورة من الهاتف لبدء تحليل الجسم") }
     var result by remember { mutableStateOf<ImagePoseResult?>(null) }
 
-    DisposableEffect(Unit) {
+    DisposableEffect(result?.preview) {
+        val displayedPreview = result?.preview
         onDispose {
-            result?.preview?.let { if (!it.isRecycled) it.recycle() }
+            displayedPreview?.let { if (!it.isRecycled) it.recycle() }
         }
     }
 
