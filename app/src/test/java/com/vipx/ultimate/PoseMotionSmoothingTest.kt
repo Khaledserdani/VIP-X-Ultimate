@@ -21,6 +21,14 @@ class PoseMotionSmoothingTest {
         assertEquals(0.86f, PoseMotionSmoothing.alpha(pose(0.05f), pose(0f)), 0.0001f)
     }
 
+    @Test fun movingLimbIsNotHiddenByStationaryTorso() {
+        val still = pose(0f)
+        val movingArm = still.map { point ->
+            if (point.index in 11..16) point.copy(x = point.x + 0.12f) else point
+        }
+        assertTrue(PoseMotionSmoothing.alpha(movingArm, still) >= 0.94f)
+    }
+
     @Test fun missingHistoryDoesNotInventOrDelayPose() {
         assertEquals(1f, PoseMotionSmoothing.alpha(pose(0f), null), 0.0001f)
     }
