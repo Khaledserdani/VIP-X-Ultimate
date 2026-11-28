@@ -33,7 +33,7 @@ private data class ImagePoseResult(
 )
 
 @Composable
-internal fun ImagePoseAnalysisPanel(selectedColorHex: String, selectedStyle: SheerGarmentStyle) {
+internal fun ImagePoseAnalysisPanel(selectedColorHex: String, selectedStyle: SheerGarmentStyle, garmentEnabled: Boolean) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -117,7 +117,7 @@ internal fun ImagePoseAnalysisPanel(selectedColorHex: String, selectedStyle: She
             Text(status, color = Color.White)
             result?.let { value ->
                 Text("خريطة فصل الجسم: ${if (value.segmentationAvailable) "متاحة" else "غير متاحة في هذه الصورة"}", color = Color.White)
-                value.preview?.let { preview ->
+                value.preview?.takeIf { garmentEnabled }?.let { preview ->
                     Text("معاينة القالب على الصورة", color = Color(0xFF43E0C6))
                     Image(
                         bitmap = preview.asImageBitmap(),
@@ -126,6 +126,7 @@ internal fun ImagePoseAnalysisPanel(selectedColorHex: String, selectedStyle: She
                         contentScale = ContentScale.Fit
                     )
                 }
+                if (!garmentEnabled) Text("تحليل الصورة محفوظ في الذاكرة؛ شغّل زر تركيب الملابس لإظهار القالب.", color = Color(0xFFA8B9CA))
             }
         }
     }
