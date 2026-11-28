@@ -328,16 +328,21 @@ internal class ScreenCaptureAnalysisService : Service() {
                 activeOverlay?.clear()
             }
         }
-        val previewMeshes = if (garmentRig3D != null) {
-            runCatching {
-                Vipx3DSceneBuilder.build(garmentRig3D).garmentMeshes +
-                    previewClothRuntime.update(garmentRig3D)
-            }.getOrDefault(emptyList())
-        } else {
-            previewClothRuntime.reset()
-            emptyList()
+        // publish() can be called from both the capture worker and main thread
+        // (for example when the overlay permission changes). Keep the stateful
+        // preview cloth solver serialized across those call sites.
+        val packedPreview = synchronized(previewClothRuntime) {
+            val previewMeshes = if (garmentRig3D != null) {
+                runCatching {
+                    Vipx3DSceneBuilder.build(garmentRig3D).garmentMeshes +
+                        previewClothRuntime.update(garmentRig3D)
+                }.getOrDefault(emptyList())
+            } else {
+                previewClothRuntime.reset()
+                emptyList()
+            }
+            Vipx3DGeometryPacker.pack(previewMeshes)
         }
-        val packedPreview = Vipx3DGeometryPacker.pack(previewMeshes)
         sendBroadcast(
             Intent(ACTION_STATUS)
                 .setPackage(packageName)
