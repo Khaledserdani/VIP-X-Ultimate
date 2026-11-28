@@ -232,7 +232,8 @@ internal class ScreenCaptureAnalysisService : Service() {
             Intent(ACTION_STATUS)
                 .setPackage(packageName)
                 .putExtra(EXTRA_STATUS, status)
-                 .putExtra(EXTRA_DETECTED, detected)\n                .putExtra(EXTRA_GARMENT_VERTICES, garmentVertices)
+                .putExtra(EXTRA_DETECTED, detected)
+                .putExtra(EXTRA_GARMENT_VERTICES, garmentVertices)
         )
     }
 
