@@ -99,10 +99,15 @@ internal class Vipx3DRenderer : GLSurfaceView.Renderer {
             GLES30.glEnableVertexAttribArray(normalLocation)
             GLES30.glVertexAttribPointer(normalLocation, 3, GLES30.GL_FLOAT, false, 0, mesh.normals)
             val material = garmentColor.copyOf()
+            val isBodyOccluder = mesh.sourceBone.startsWith("occluder-")
             val isOpaqueLining = mesh.sourceBone.startsWith("lining-")
-            material[3] = if (isOpaqueLining) 1.0f else 0.34f
+            material[3] = when {
+                isBodyOccluder -> 0.0f
+                isOpaqueLining -> 1.0f
+                else -> 0.34f
+            }
             GLES30.glUniform4fv(colorLocation, 1, material, 0)
-            GLES30.glUniform1i(styleLocation, if (isOpaqueLining) 0 else fabricStyle.ordinal)
+            GLES30.glUniform1i(styleLocation, if (isOpaqueLining || isBodyOccluder) 0 else fabricStyle.ordinal)
             GLES30.glDrawElements(GLES30.GL_TRIANGLES, mesh.indexCount, GLES30.GL_UNSIGNED_SHORT, mesh.indices)
             GLES30.glDisableVertexAttribArray(positionLocation)
             GLES30.glDisableVertexAttribArray(normalLocation)
