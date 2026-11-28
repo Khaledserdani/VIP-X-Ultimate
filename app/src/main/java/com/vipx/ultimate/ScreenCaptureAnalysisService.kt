@@ -65,7 +65,7 @@ internal class ScreenCaptureAnalysisService : Service() {
     private var captureHandler: Handler? = null
     private var stopping = false
     private var showGarmentOverlay = false
-    private var overlayView: ScreenGarmentOverlayView? = null
+    private var overlayView: HybridGarmentOverlayView? = null
     private var overlayManager: WindowManager? = null
     private var overlayColorHex = "#FFFFFF"
     private var overlayStyle = SheerGarmentStyle.CHIFFON_OVERLAY
@@ -154,6 +154,7 @@ internal class ScreenCaptureAnalysisService : Service() {
                 context = applicationContext,
                 onFrame = { frame ->
                     val mesh = frame?.takeIf { it.hasReliablePose() }?.let { PoseGarmentRig.build(it) }
+                    val rig3D = frame?.let { MediaPipeWorldRigAdapter.from(it) }
                     val freshVertices = mesh?.takeIf { it.valid }?.vertices
                         ?.flatMap { listOf(it.x, it.y) }?.toFloatArray()
                     val freshContour = mesh?.takeIf { it.valid }?.torsoContour
@@ -202,7 +203,8 @@ internal class ScreenCaptureAnalysisService : Service() {
                         detected = vertices != null,
                         garmentVertices = vertices,
                         garmentContour = contour,
-                        garmentLegs = if (vertices == null) emptyList() else lastGarmentLegs
+                        garmentLegs = if (vertices == null) emptyList() else lastGarmentLegs,
+                        garmentRig3D = rig3D
                     )
                 },
                 onError = { error ->
@@ -310,12 +312,14 @@ internal class ScreenCaptureAnalysisService : Service() {
         detected: Boolean,
         garmentVertices: FloatArray? = null,
         garmentContour: FloatArray? = null,
-        garmentLegs: List<FloatArray> = emptyList()
+        garmentLegs: List<FloatArray> = emptyList(),
+        garmentRig3D: ArticulatedRig3D? = null
     ) {
         if (showGarmentOverlay) Handler(mainLooper).post {
             val activeOverlay = overlayView
             if (garmentVertices != null) {
-                activeOverlay?.update(garmentVertices, overlayColorHex, overlayStyle, garmentContour, garmentLegs)
+                if (garmentRig3D != null) activeOverlay?.update3D(garmentRig3D)
+                else activeOverlay?.update2D(garmentVertices, overlayColorHex, overlayStyle, garmentContour, garmentLegs)
             } else {
                 // Remove stale garment pixels as soon as the body-tracking hold expires.
                 activeOverlay?.clear()
@@ -341,7 +345,7 @@ internal class ScreenCaptureAnalysisService : Service() {
         if (overlayView != null) return
         runCatching {
             val manager = getSystemService(WINDOW_SERVICE) as WindowManager
-            val view = ScreenGarmentOverlayView(this)
+            val view = HybridGarmentOverlayView(this)
             val params = WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.MATCH_PARENT,
