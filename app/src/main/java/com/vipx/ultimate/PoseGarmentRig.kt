@@ -131,10 +131,26 @@ internal object PoseGarmentRig {
         val contour = if (mostlyUpright) buildSegmentationTorsoContour(
             frame.silhouette, shoulderMidX, shoulderMidY, hipMidX, hipMidY, shoulderWidth, hipWidth
         ) else emptyList()
+        fun depthAt(index: Int): Float {
+            val worldDepth = frame.worldLandmarks.getOrNull(index)?.z
+            val imageDepth = frame.imageLandmarks.getOrNull(index)?.z
+            return (worldDepth?.takeIf { it.isFinite() } ?: imageDepth ?: 0f)
+        }
+        // MediaPipe's smaller Z is nearer the camera. Paint the farther leg
+        // first so the nearer leg can visually occlude it during a turn.
         val legs = listOf(
-            buildLegPanel(frame, hipIndex = 23, kneeIndex = 25, ankleIndex = 27, footIndex = 31, side = "left", hipWidth = hipWidth),
-            buildLegPanel(frame, hipIndex = 24, kneeIndex = 26, ankleIndex = 28, footIndex = 32, side = "right", hipWidth = hipWidth)
-        ).filter { it.size >= 6 }
+            Triple(23, 25, 27 to 31),
+            Triple(24, 26, 28 to 32)
+        ).sortedByDescending { depthAt(it.first) }.map { item ->
+            buildLegPanel(
+                frame,
+                hipIndex = item.first,
+                kneeIndex = item.second,
+                ankleIndex = item.third.first,
+                footIndex = item.third.second,
+                hipWidth = hipWidth
+            )
+        }.filter { it.size >= 6 }
         return GarmentOverlayMesh(
             vertices = vertices,
             bodyAnchorIndices = listOf(0, 1, 2, 3, 4, 5, 8, 9),
@@ -159,7 +175,6 @@ internal object PoseGarmentRig {
         kneeIndex: Int,
         ankleIndex: Int,
         footIndex: Int,
-        side: String,
         hipWidth: Float
     ): List<GarmentOverlayVertex> {
         val hip = frame.imageLandmarks.getOrNull(hipIndex) ?: return emptyList()
