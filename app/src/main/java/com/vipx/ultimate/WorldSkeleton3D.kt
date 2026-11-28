@@ -156,7 +156,9 @@ internal object BodyVolumeMeshBuilder3D {
             val before = sections[(ringIndex - 1).coerceAtLeast(0)].center
             val after = sections[(ringIndex + 1).coerceAtMost(sections.lastIndex)].center
             val tangent = (after - before).normalized() ?: return null
-            val reference = if (kotlin.math.abs(tangent.x) < 0.9) Vec3(1.0, 0.0, 0.0)
+            // Keep torso width in the image-horizontal plane and depth along Z
+            // for an upright subject; switch reference only when the spine is near Z.
+            val reference = if (kotlin.math.abs(tangent.z) > 0.9) Vec3(1.0, 0.0, 0.0)
                 else Vec3(0.0, 0.0, 1.0)
             val u = tangent.cross(reference).normalized() ?: return null
             val v = tangent.cross(u).normalized() ?: return null
