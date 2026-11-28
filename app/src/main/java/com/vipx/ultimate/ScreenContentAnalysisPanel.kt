@@ -160,7 +160,8 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
                     detected = false
                     garment3DVertices = null
                     garment3DTriangles = null
-                    hostConsentConfirmed = false\n                    status = "تم طلب إيقاف تحليل الشاشة"
+                    hostConsentConfirmed = false
+                    status = "تم طلب إيقاف تحليل الشاشة"
                 },
                 enabled = running,
                 modifier = Modifier.fillMaxWidth()
