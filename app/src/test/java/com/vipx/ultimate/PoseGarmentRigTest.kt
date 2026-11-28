@@ -135,6 +135,21 @@ class PoseGarmentRigTest {
         assertEquals("both leg panels should remain represented", 2, mesh.legContours.size)
     }
 
+    @Test fun drawsFarLegBeforeNearLegUsingWorldDepth() {
+        val original = frame()
+        val world = original.imageLandmarks.mapIndexed { index, point ->
+            when (index) {
+                23 -> point.copy(z = -0.20f) // left leg nearer camera
+                24 -> point.copy(z = 0.20f)  // right leg farther away
+                else -> point
+            }
+        }
+        val mesh = PoseGarmentRig.build(original.copy(worldLandmarks = world))
+        assertTrue(mesh.valid)
+        assertEquals(2, mesh.legContours.size)
+        assertTrue("far/right leg should be painted first", mesh.legContours[0][0].x > 0.5f)
+    }
+
     @Test fun tracksInvertedPoseWithoutAssumingHeadIsAbovePelvis() {
         val original = frame()
         val points = original.imageLandmarks.map { it.copy(y = 1f - it.y) }
