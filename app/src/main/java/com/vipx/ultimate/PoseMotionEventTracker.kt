@@ -35,7 +35,6 @@ internal class PoseMotionEventTracker {
     private var airborne = false
     private var lastEvent = BodyMotionEvent.UNKNOWN
     private var eventUntilMs = 0L
-    private var baselinePelvisY: Double? = null
 
     fun update(rig: ArticulatedRig3D): BodyMotionState {
         val pelvis = rig.joints["pelvis"] ?: return BodyMotionState(BodyMotionEvent.UNKNOWN, 0.0, 0.0)
@@ -52,6 +51,8 @@ internal class PoseMotionEventTracker {
         val dy = chest.position.y - pelvis.position.y
         val lean = Math.toDegrees(atan2(abs(dx), abs(dy).coerceAtLeast(1e-6))).toDouble()
         val previousEvent = lastEvent
+        previousPelvisY = pelvis.position.y
+        previousTimestampMs = now
         val event = when {
             lean > 58.0 && velocity < -0.42 -> {
                 airborne = false
@@ -59,7 +60,6 @@ internal class PoseMotionEventTracker {
             }
             velocity > 0.62 -> {
                 airborne = true
-                baselinePelvisY = baselinePelvisY ?: previousPelvisY ?: pelvis.position.y
                 BodyMotionEvent.JUMP_ASCENT
             }
             airborne && velocity < -0.35 -> {
@@ -86,8 +86,6 @@ internal class PoseMotionEventTracker {
         } else {
             lastEvent = event
         }
-        previousPelvisY = pelvis.position.y
-        previousTimestampMs = now
         return BodyMotionState(event, velocity, lean)
     }
 
@@ -97,6 +95,5 @@ internal class PoseMotionEventTracker {
         airborne = false
         lastEvent = BodyMotionEvent.UNKNOWN
         eventUntilMs = 0L
-        baselinePelvisY = null
     }
 }
