@@ -260,9 +260,46 @@ internal class ScreenCaptureAnalysisService : Service() {
         )
     }
 
+    private fun attachGarmentOverlay() {
+        if (!showGarmentOverlay || projection == null) return
+        if (!Settings.canDrawOverlays(this)) {
+            publish("تحليل الشاشة يعمل؛ امنح إذن الظهور فوق التطبيقات لإظهار الملابس خارج VIP X", false)
+            return
+        }
+        if (overlayView != null) return
+        runCatching {
+            val manager = getSystemService(WINDOW_SERVICE) as WindowManager
+            val view = ScreenGarmentOverlayView(this)
+            val params = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT
+            ).apply { gravity = Gravity.TOP or Gravity.START }
+            manager.addView(view, params)
+            overlayManager = manager
+            overlayView = view
+            publish("الملابس الافتراضية ظاهرة فوق التطبيقات الأخرى", false)
+        }.onFailure {
+            overlayView = null
+            overlayManager = null
+            publish("تعذر إظهار الطبقة العائمة", false)
+        }
+    }
+
+    private fun detachGarmentOverlay() {
+        val view = overlayView ?: return
+        runCatching { overlayManager?.removeView(view) }
+        overlayView = null
+        overlayManager = null
+    }
+
     private fun stopCapture(message: String) {
         if (stopping) return
         stopping = true
+        showGarmentOverlay = false
+        detachGarmentOverlay()
         runCatching { imageReader?.setOnImageAvailableListener(null, null) }
         runCatching { virtualDisplay?.release() }
         virtualDisplay = null
