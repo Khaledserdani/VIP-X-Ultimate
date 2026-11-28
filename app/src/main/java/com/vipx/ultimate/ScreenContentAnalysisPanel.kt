@@ -125,6 +125,9 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
             Text(status, color = Color.White)
             if (detected) {
                 Text("تم رصد جسم في الإطار الحالي", color = Color(0xFF43E0C6))
+                Text("معاينة الملابس الافتراضية المتحركة", color = Color.White)
+                LiveGarmentPreview(garmentVertices, selectedGarmentColorHex, selectedGarmentStyle)
+                Text("طبقة مبطنة وغير كاشفة • المعاينة داخل VIP X", color = Color(0xFFA8B9CA))
             }
         }
     }
