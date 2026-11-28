@@ -55,10 +55,14 @@ class MediaPipeWorldRigAdapterTest {
         val frame = TrackedBodyFrame(2L, 640, 480, points, points, false)
         val rig = MediaPipeWorldRigAdapter.from(frame)!!
         val scene = Vipx3DSceneBuilder.build(rig)
-        assertTrue(scene.size >= rig.bones.size * 2)
-        assertTrue(scene.all { it.validate().isEmpty() })
-        assertTrue(scene.any { it.sourceBone == "torso" })
-        assertTrue(scene.any { it.sourceBone == "garment-shell" })
+        assertTrue(scene.bodyCollisionMeshes.size >= rig.bones.size)
+        assertTrue(scene.garmentMeshes.size >= rig.bones.size)
+        assertTrue(scene.bodyCollisionMeshes.all { it.validate().isEmpty() })
+        assertTrue(scene.garmentMeshes.all { it.validate().isEmpty() })
+        assertTrue(scene.bodyCollisionMeshes.any { it.sourceBone == "torso" })
+        assertTrue(scene.garmentMeshes.any { it.sourceBone == "garment-shell" })
+        assertTrue("the render list must contain garment surfaces, not body collision geometry",
+            scene.garmentMeshes.none { it.sourceBone == "torso" })
     }
 
     @Test fun refusesFramesWithoutWorldLandmarksOrReliableCoreJoints() {
