@@ -39,6 +39,17 @@ internal fun LiveGarmentPreview(vertices: FloatArray?, colorHex: String, style: 
         }
         drawPath(torso, base)
         drawPath(torso, outline, style = Stroke(width = 2.dp.toPx()))
+        if (vertices.size >= 26) {
+            val chestSeam = Path().apply {
+                moveTo(p(11).x, p(11).y)
+                quadraticTo(
+                    (p(11).x + p(12).x) * .5f,
+                    (p(11).y + p(12).y) * .5f + size.height * .012f,
+                    p(12).x, p(12).y
+                )
+            }
+            drawPath(chestSeam, Color.White.copy(alpha = .38f), style = Stroke(width = 1.dp.toPx()))
+        }
         fun sleeve(a: Int, b: Int, c: Int) {
             val sh = p(a); val el = p(b); val wr = p(c)
             val dx = wr.x - sh.x; val dy = wr.y - sh.y
