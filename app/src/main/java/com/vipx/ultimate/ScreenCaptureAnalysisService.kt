@@ -347,38 +347,13 @@ internal class ScreenCaptureAnalysisService : Service() {
                 activeOverlay?.clear()
             }
         }
-        // publish() can be called from both the capture worker and main thread
-        // (for example when the overlay permission changes). Keep the stateful
-        // preview cloth solver serialized across those call sites.
-        val packedPreview = synchronized(previewClothRuntime) {
-            val previewMeshes = if (garmentRig3D != null) {
-                runCatching {
-                    val motion = previewMotionTracker.update(garmentRig3D)
-                    Vipx3DSceneBuilder.build(garmentRig3D).let { scene ->
-                        scene.bodyCollisionMeshes.map { it.copy(sourceBone = "occluder-" + it.sourceBone) } +
-                            scene.garmentMeshes
-                    } + previewClothRuntime.update(garmentRig3D, motion.event)
-                }.getOrDefault(emptyList())
-            } else {
-                previewClothRuntime.reset()
-                previewMotionTracker.reset()
-                emptyList()
-            }
-            Vipx3DGeometryPacker.pack(previewMeshes)
-        }
+        // Screen-source mode is analysis-only: do not build or broadcast any
+        // garment/body graphics that could be mistaken for an overlay preview.
         sendBroadcast(
             Intent(ACTION_STATUS)
                 .setPackage(packageName)
                 .putExtra(EXTRA_STATUS, status)
                 .putExtra(EXTRA_DETECTED, detected)
-                .putExtra(EXTRA_GARMENT_VERTICES, garmentVertices)
-                .putExtra(EXTRA_GARMENT_CONTOUR, garmentContour)
-                .putExtra(EXTRA_GARMENT_LEGS, ArrayList(garmentLegs))
-                .putExtra(EXTRA_3D_VERTICES, packedPreview?.vertices)
-                .putExtra(EXTRA_3D_TRIANGLES, packedPreview?.triangles)
-                .putExtra(EXTRA_3D_LINING_TRIANGLES, packedPreview?.liningTriangles)
-                .putExtra(EXTRA_3D_OUTER_TRIANGLES, packedPreview?.outerTriangles)
-                .putExtra(EXTRA_3D_OCCLUDER_TRIANGLES, packedPreview?.occluderTriangles)
                 .putExtra(EXTRA_BODY_TEAM_REPORT, bodyTeamReport)
         )
     }
