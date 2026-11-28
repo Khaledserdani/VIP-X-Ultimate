@@ -19,7 +19,8 @@ internal data class PersonSilhouette(
 ) {
     val valid: Boolean get() = right > left && bottom > top &&
         foregroundRatio in 0.015f..0.92f && rowWidths.size >= 12 &&
-        rowLeftEdges.size == rowRightEdges.size && rowLeftEdges.size >= 48
+        rowLeftEdges.size == rowRightEdges.size && rowLeftEdges.size >= 48 &&
+        rowLeftEdges.count { it.isFinite() } >= 48 && rowRightEdges.count { it.isFinite() } >= 48
 
     companion object {
         fun fromConfidenceMask(width: Int, height: Int, confidence: FloatArray): PersonSilhouette? {
