@@ -139,14 +139,16 @@ private fun CameraXLivePreview(
     } }
     val cameraExecutor = remember { Executors.newSingleThreadExecutor() }
     val clothRuntime = remember { Vipx3DClothRuntime() }
+    val motionTracker = remember { PoseMotionEventTracker() }
     val processor = remember {
         LiveFrameProcessor(
             context = context,
             onFrame = { frame ->
                 val rig = frame?.let { MediaPipeWorldRigAdapter.from(it) }
+                val motion = rig?.let { motionTracker.update(it) }
                 val geometry = if (rig != null) runCatching {
                     val scene = Vipx3DSceneBuilder.build(rig)
-                    val cloth = clothRuntime.update(rig)
+                    val cloth = clothRuntime.update(rig, motion?.event ?: BodyMotionEvent.UNKNOWN)
                     Vipx3DGeometryPacker.pack(scene.garmentMeshes + cloth)
                 }.getOrNull() else null
                 activity.runOnUiThread {
@@ -156,7 +158,7 @@ private fun CameraXLivePreview(
                         onStatus("الكاميرا تعمل • لم تُكتشف وضعية جسم موثوقة")
                         onGeometry(null, null)
                     } else {
-                        onStatus("الكاميرا تعمل • تتبع الهيكل وتحديث مجسم الملابس 3D")
+                        onStatus("الكاميرا تعمل • ${motion?.arabicLabel ?: "تتبع الجسم"} • تحديث اللباس ثلاثي الأبعاد")
                         if (geometry != null) onGeometry(geometry.vertices, geometry.triangles)
                     }
                 }
@@ -219,6 +221,7 @@ private fun CameraXLivePreview(
             cameraExecutor.shutdown()
             processor.close()
             clothRuntime.reset()
+            motionTracker.reset()
         }
     }
 
