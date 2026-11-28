@@ -75,17 +75,28 @@ internal class ScreenGarmentOverlayView(context: Context) : View(context) {
         canvas.drawPath(torso, seam)
         // Subtle curved chest shaping seam follows the torso's lean and
         // stays attached to the shoulder/hip-derived garment anchors.
-        if (v.size >= 26) {
-            val chestSeam = Path().apply {
-                moveTo(x(11), y(11))
-                quadTo((x(11) + x(12)) * 0.5f, (y(11) + y(12)) * 0.5f + h * 0.012f, x(12), y(12))
-            }
-            val chestPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        if (v.size >= 34) {
+            val shapingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.argb(92, 255, 255, 255)
                 style = Paint.Style.STROKE
                 strokeWidth = (w / 650f).coerceAtLeast(1f)
             }
-            canvas.drawPath(chestSeam, chestPaint)
+            fun bodySection(left: Int, right: Int, curve: Float) {
+                val section = Path().apply {
+                    moveTo(x(left), y(left))
+                    quadTo(
+                        (x(left) + x(right)) * 0.5f,
+                        (y(left) + y(right)) * 0.5f + h * curve,
+                        x(right), y(right)
+                    )
+                }
+                canvas.drawPath(section, shapingPaint)
+            }
+            // Distinct shaping guides follow chest, abdomen and seat/hip
+            // anchors independently; none is fixed to horizontal screen axes.
+            bodySection(11, 12, 0.012f)
+            bodySection(13, 14, 0.006f)
+            bodySection(15, 16, -0.004f)
         }
         fun sleeve(a: Int, b: Int, c: Int) {
             val sx=x(a); val sy=y(a); val ex=x(b); val ey=y(b); val wx=x(c); val wy=y(c)
