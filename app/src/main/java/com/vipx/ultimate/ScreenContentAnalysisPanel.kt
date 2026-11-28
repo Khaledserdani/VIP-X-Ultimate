@@ -78,9 +78,11 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
                 detected = intent.getBooleanExtra(ScreenCaptureAnalysisService.EXTRA_DETECTED, false)
                 garmentVertices = intent.getFloatArrayExtra(ScreenCaptureAnalysisService.EXTRA_GARMENT_VERTICES)
                 garmentContour = intent.getFloatArrayExtra(ScreenCaptureAnalysisService.EXTRA_GARMENT_CONTOUR)
-                garmentLegs = intent.getParcelableArrayListExtra<android.os.Parcelable>(
+                @Suppress("DEPRECATION")
+                val serializedLegs = intent.getSerializableExtra(
                     ScreenCaptureAnalysisService.EXTRA_GARMENT_LEGS
-                )?.mapNotNull { it as? FloatArray } ?: emptyList()
+                ) as? ArrayList<*>
+                garmentLegs = serializedLegs?.mapNotNull { it as? FloatArray } ?: emptyList()
                 if (status.contains("إيقاف") || status.contains("أوقف") || status.contains("توقف") || status.contains("ألغى") || status.contains("تعذر")) {
                     running = false
                 }
