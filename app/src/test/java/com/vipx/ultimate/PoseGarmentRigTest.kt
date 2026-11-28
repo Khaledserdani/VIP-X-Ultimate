@@ -29,6 +29,32 @@ class PoseGarmentRigTest {
         assertEquals(before, original.imageLandmarks)
     }
 
+
+    @Test fun usesDenseSegmentationContourWhenAvailable() {
+        val width = 100
+        val height = 100
+        val mask = FloatArray(width * height)
+        for (y in 10 until 90) {
+            val halfWidth = when {
+                y < 30 -> 12
+                y < 62 -> 20
+                else -> 16
+            }
+            for (x in (50 - halfWidth)..(50 + halfWidth)) {
+                mask[y * width + x] = 0.95f
+            }
+        }
+        val silhouette = PersonSilhouette.fromConfidenceMask(width, height, mask)
+        assertNotNull(silhouette)
+        assertTrue(silhouette!!.rowLeftEdges.size >= 24)
+        assertEquals(silhouette.rowLeftEdges.size, silhouette.rowRightEdges.size)
+
+        val mesh = PoseGarmentRig.build(frame().copy(silhouette = silhouette))
+        assertTrue(mesh.valid)
+        assertTrue("dense contour should be attached", mesh.torsoContour.size >= 24)
+        assertTrue(mesh.torsoContour.all { it.x in 0f..1f && it.y in 0f..1f })
+    }
+
     @Test fun rejectsLowConfidenceBodyAnchors() {
         val original = frame()
         val points = original.imageLandmarks.toMutableList()
