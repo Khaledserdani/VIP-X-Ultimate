@@ -28,10 +28,17 @@ class Vipx3DGeometryPackerTest {
         val outer = BodyVolumeMeshBuilder3D.buildSphere(
             Vec3(0.0, 0.0, 0.0), 0.14, "garment-torso"
         )!!
-        val packed = Vipx3DGeometryPacker.pack(listOf(lining, outer))!!
+        val body = BodyVolumeMeshBuilder3D.buildSphere(
+            Vec3(0.0, 0.0, 0.0), 0.10, "occluder-body"
+        )!!
+        val packed = Vipx3DGeometryPacker.pack(listOf(body, lining, outer))!!
+        assertEquals(body.triangles.size * 3, packed.occluderTriangles.size)
         assertEquals(lining.triangles.size * 3, packed.liningTriangles.size)
         assertEquals(outer.triangles.size * 3, packed.outerTriangles.size)
-        assertEquals(packed.triangles.size, packed.liningTriangles.size + packed.outerTriangles.size)
+        assertEquals(
+            packed.triangles.size,
+            packed.occluderTriangles.size + packed.liningTriangles.size + packed.outerTriangles.size
+        )
     }
 
     @Test fun rejectsInvalidMeshesAndMeshesBeyondUnsignedShortIndexRange() {
