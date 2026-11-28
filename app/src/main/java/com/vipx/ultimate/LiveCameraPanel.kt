@@ -63,6 +63,7 @@ internal fun LiveCameraPanel(
     var meshTriangles by remember { mutableStateOf<IntArray?>(null) }
     var liningTriangles by remember { mutableStateOf<IntArray?>(null) }
     var outerTriangles by remember { mutableStateOf<IntArray?>(null) }
+    var occluderTriangles by remember { mutableStateOf<IntArray?>(null) }
     val permissionRequest = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -100,6 +101,7 @@ internal fun LiveCameraPanel(
                         meshTriangles = null
                         liningTriangles = null
                         outerTriangles = null
+                        occluderTriangles = null
                         status = "تم إيقاف الكاميرا والتحليل."
                     },
                     modifier = Modifier.fillMaxWidth()
@@ -115,11 +117,12 @@ internal fun LiveCameraPanel(
                     onStatus = { status = it },
                     onDetection = { detected = it },
                     onBodyAnalysis = onBodyAnalysis,
-                    onGeometry = { vertices, triangles, lining, outer ->
+                    onGeometry = { vertices, triangles, lining, outer, occluders ->
                         meshVertices = vertices
                         meshTriangles = triangles
                         liningTriangles = lining
                         outerTriangles = outer
+                        occluderTriangles = occluders
                     }
                     )
                     if (garmentEnabled && meshVertices != null && meshTriangles != null) {
@@ -127,6 +130,7 @@ internal fun LiveCameraPanel(
                             meshVertices, meshTriangles, garmentColorHex, garmentStyle,
                             liningIndices = liningTriangles,
                             outerIndices = outerTriangles,
+                            occluderIndices = occluderTriangles,
                             modifier = Modifier.matchParentSize()
                         )
                     }
@@ -147,7 +151,7 @@ private fun CameraXLivePreview(
     onStatus: (String) -> Unit,
     onDetection: (Boolean) -> Unit,
     onBodyAnalysis: (String) -> Unit,
-    onGeometry: (FloatArray?, IntArray?, IntArray?, IntArray?) -> Unit
+    onGeometry: (FloatArray?, IntArray?, IntArray?, IntArray?, IntArray?) -> Unit
 ) {
     val context = activity.applicationContext
     val previewView = remember { PreviewView(activity).apply {
@@ -171,8 +175,9 @@ private fun CameraXLivePreview(
                 } else ""
                 val geometry = if (rig != null) runCatching {
                     val scene = Vipx3DSceneBuilder.build(rig)
+                    val occluders = scene.bodyCollisionMeshes.map { it.copy(sourceBone = "occluder-" + it.sourceBone) }
                     val cloth = clothRuntime.update(rig, motion?.event ?: BodyMotionEvent.UNKNOWN)
-                    Vipx3DGeometryPacker.pack(scene.garmentMeshes + cloth)
+                    Vipx3DGeometryPacker.pack(occluders + scene.garmentMeshes + cloth)
                 }.getOrNull() else null
                 activity.runOnUiThread {
                     val poseFound = rig != null
@@ -180,10 +185,10 @@ private fun CameraXLivePreview(
                     if (bodyReport.isNotBlank()) latestBodyAnalysisCallback(bodyReport)
                     if (!poseFound) {
                         onStatus("الكاميرا تعمل • لم تُكتشف وضعية جسم موثوقة")
-                        onGeometry(null, null, null, null)
+                        onGeometry(null, null, null, null, null)
                     } else {
                         onStatus("الكاميرا تعمل • ${motion?.arabicLabel ?: "تتبع الجسم"} • تحديث اللباس ثلاثي الأبعاد")
-                        if (geometry != null) onGeometry(geometry.vertices, geometry.triangles, geometry.liningTriangles, geometry.outerTriangles)
+                        if (geometry != null) onGeometry(geometry.vertices, geometry.triangles, geometry.liningTriangles, geometry.outerTriangles, geometry.occluderTriangles)
                     }
                 }
             },
