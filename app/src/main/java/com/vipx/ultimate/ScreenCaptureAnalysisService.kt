@@ -175,7 +175,7 @@ internal class ScreenCaptureAnalysisService : Service() {
                         BodyAwareGarmentTeam.analyze(frame, rig3D, overlayStyle, motion)
                             .joinToString("\n") { (role, report) -> "$role: $report" }
                     } else ""
-undefined                    val freshVertices = mesh?.takeIf { it.valid }?.vertices
+                    val freshVertices = mesh?.takeIf { it.valid }?.vertices
                         ?.flatMap { listOf(it.x, it.y) }?.toFloatArray()
                     val freshContour = mesh?.takeIf { it.valid }?.torsoContour
                         ?.takeIf { it.size >= 24 }?.flatMap { listOf(it.x, it.y) }?.toFloatArray()
