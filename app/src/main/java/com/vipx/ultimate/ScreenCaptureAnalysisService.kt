@@ -142,6 +142,7 @@ internal class ScreenCaptureAnalysisService : Service() {
 
             // Keep the last body-anchored mesh through temporary missed detections; face visibility is irrelevant.
             var lastGarmentVertices: FloatArray? = null
+            var lastGarmentContour: FloatArray? = null
             var lastGarmentObservedAtMs = 0L
             val maxOverlayPredictionAgeMs = 350L
             // Reuse the exact same on-device pose engine as the live camera path.
@@ -151,15 +152,22 @@ internal class ScreenCaptureAnalysisService : Service() {
                     val mesh = frame?.takeIf { it.hasReliablePose() }?.let { PoseGarmentRig.build(it) }
                     val freshVertices = mesh?.takeIf { it.valid }?.vertices
                         ?.flatMap { listOf(it.x, it.y) }?.toFloatArray()
+                    val freshContour = mesh?.takeIf { it.valid }?.torsoContour
+                        ?.takeIf { it.size >= 24 }?.flatMap { listOf(it.x, it.y) }?.toFloatArray()
                     if (freshVertices != null) {
                         lastGarmentVertices = freshVertices
+                        lastGarmentContour = freshContour
                         lastGarmentObservedAtMs = SystemClock.elapsedRealtime()
                     }
                     val predictionAgeMs = SystemClock.elapsedRealtime() - lastGarmentObservedAtMs
                     val vertices = freshVertices ?: lastGarmentVertices?.takeIf {
                         lastGarmentObservedAtMs > 0L && predictionAgeMs in 0L..maxOverlayPredictionAgeMs
                     }
-                    if (vertices == null) lastGarmentVertices = null
+                    val contour = if (vertices == null) null else freshContour ?: lastGarmentContour
+                    if (vertices == null) {
+                        lastGarmentVertices = null
+                        lastGarmentContour = null
+                    }
                     publish(
                         status = when {
                             freshVertices != null -> "تحليل البث يعمل • القالب مثبت على نقاط الجسم"
@@ -167,7 +175,8 @@ internal class ScreenCaptureAnalysisService : Service() {
                             else -> "تحليل البث يعمل • في انتظار ظهور منطقة جسم واضحة"
                         },
                         detected = vertices != null,
-                        garmentVertices = vertices
+                        garmentVertices = vertices,
+                        garmentContour = contour
                     )
                 },
                 onError = { error ->
@@ -270,11 +279,11 @@ internal class ScreenCaptureAnalysisService : Service() {
         }
     }
 
-    private fun publish(status: String, detected: Boolean, garmentVertices: FloatArray? = null) {
+    private fun publish(status: String, detected: Boolean, garmentVertices: FloatArray? = null, garmentContour: FloatArray? = null) {
         if (showGarmentOverlay) Handler(mainLooper).post {
             val activeOverlay = overlayView
             if (garmentVertices != null) {
-                activeOverlay?.update(garmentVertices, overlayColorHex, overlayStyle)
+                activeOverlay?.update(garmentVertices, overlayColorHex, overlayStyle, garmentContour)
             } else {
                 // Remove stale garment pixels as soon as the body-tracking hold expires.
                 activeOverlay?.clear()
