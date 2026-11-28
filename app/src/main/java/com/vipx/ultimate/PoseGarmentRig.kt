@@ -45,8 +45,13 @@ internal object PoseGarmentRig {
 
         val shoulderWidth = kotlin.math.abs(rightShoulder.x - leftShoulder.x)
         val hipWidth = kotlin.math.abs(rightHip.x - leftHip.x)
-        if (shoulderWidth < 0.025f || hipWidth < 0.02f) {
-            return invalid("المسافة بين نقاط الجسم صغيرة جداً")
+        // In a side-on turn, left/right landmarks can nearly overlap in screen X.
+        // When a valid segmentation mask exists, let its visible silhouette carry
+        // the width instead of rejecting the whole torso as a zero-width pose.
+        val hasUsableMask = frame.silhouette?.valid == true
+        val minProjectedWidth = if (hasUsableMask) 0.004f else 0.02f
+        if (shoulderWidth < minProjectedWidth || hipWidth < minProjectedWidth) {
+            return invalid("عرض الجذع غير كافٍ ولا توجد حدود مرئية موثوقة")
         }
 
         val shoulderMidX = (leftShoulder.x + rightShoulder.x) / 2f
@@ -152,10 +157,15 @@ internal object PoseGarmentRig {
             val maskRight = silhouette.rowRightEdges[maskIndex]
             if (!maskLeft.isFinite() || !maskRight.isFinite() || maskRight <= maskLeft) return@repeat
             val center = shoulderCenterX + (hipCenterX - shoulderCenterX) * t
-            val halfWidth = (shoulderWidth * (1f - t) + hipWidth * t) * 0.58f
+            // Keep a minimum search corridor for near-profile poses; the
+            // segmentation edges still determine the actual garment boundary.
+            val halfWidth = maxOf(
+                (shoulderWidth * (1f - t) + hipWidth * t) * 0.58f,
+                0.045f
+            )
             val contourLeft = maxOf(maskLeft, center - halfWidth).coerceIn(0f, 1f)
             val contourRight = minOf(maskRight, center + halfWidth).coerceIn(0f, 1f)
-            if (contourRight - contourLeft < 0.015f) return@repeat
+            if (contourRight - contourLeft < 0.008f) return@repeat
             left += GarmentOverlayVertex(contourLeft, y)
             right += GarmentOverlayVertex(contourRight, y)
         }
