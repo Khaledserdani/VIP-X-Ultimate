@@ -11,6 +11,9 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.matchParentSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -98,8 +101,10 @@ internal fun LiveCameraPanel(
                 ) { Text("إيقاف التجربة الحية") }
             }
             if (running && activity != null) {
-                CameraXLivePreview(
+                Box(Modifier.fillMaxWidth().height(300.dp)) {
+                    CameraXLivePreview(
                     activity = activity,
+                    modifier = Modifier.matchParentSize(),
                     garmentColorHex = garmentColorHex,
                     garmentStyle = garmentStyle,
                     onStatus = { status = it },
@@ -109,13 +114,17 @@ internal fun LiveCameraPanel(
                         meshVertices = vertices
                         meshTriangles = triangles
                     }
-                )
+                    )
+                    if (garmentEnabled && meshVertices != null && meshTriangles != null) {
+                        Vipx3DPreview(
+                            meshVertices, meshTriangles, garmentColorHex, garmentStyle,
+                            modifier = Modifier.matchParentSize()
+                        )
+                    }
+                }
             }
             Text(status, color = Color.White)
-            if (detected) Text("تم رصد وضعية الجسم • الهيكل يغذي محرك الملابس ثلاثي الأبعاد", color = Color(0xFF43E0C6))
-            if (garmentEnabled && meshVertices != null && meshTriangles != null) {
-                Vipx3DPreview(meshVertices, meshTriangles, garmentColorHex, garmentStyle)
-            }
+            if (detected) Text("تم رصد وضعية الجسم • اللباس مثبت فوق صورة الكاميرا ويتحرك مع الجسم", color = Color(0xFF43E0C6))
         }
     }
 }
@@ -123,6 +132,7 @@ internal fun LiveCameraPanel(
 @Composable
 private fun CameraXLivePreview(
     activity: ComponentActivity,
+    modifier: Modifier = Modifier,
     garmentColorHex: String,
     garmentStyle: SheerGarmentStyle,
     onStatus: (String) -> Unit,
@@ -230,6 +240,6 @@ private fun CameraXLivePreview(
 
     AndroidView(
         factory = { previewView },
-        modifier = Modifier.fillMaxWidth().height(300.dp)
+        modifier = modifier
     )
 }
