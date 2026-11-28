@@ -29,10 +29,13 @@ internal object PoseMotionSmoothing {
         }
         if (displacements.size < 4) return 1f
         val sorted = displacements.sorted()
-        val median = sorted[sorted.size / 2]
+        // The upper 80th percentile responds to a moving limb even when the
+        // torso stays still; a median would hide motion affecting fewer than
+        // half of the 33 landmarks.
+        val motion = sorted[((sorted.size - 1) * 0.80f).toInt()]
         return when {
-            median >= 0.075f -> 0.94f
-            median >= 0.035f -> 0.86f
+            motion >= 0.075f -> 0.94f
+            motion >= 0.035f -> 0.86f
             else -> baseAlpha.coerceIn(0.55f, 1f)
         }
     }
