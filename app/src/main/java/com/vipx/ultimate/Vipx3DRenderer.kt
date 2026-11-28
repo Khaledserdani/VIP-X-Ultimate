@@ -90,8 +90,6 @@ internal class Vipx3DRenderer : GLSurfaceView.Renderer {
         GLES30.glUseProgram(program)
         Matrix.multiplyMM(mvp, 0, projection, 0, view, 0)
         GLES30.glUniformMatrix4fv(mvpLocation, 1, false, mvp, 0)
-        val shade = garmentColor.copyOf()
-        val styleCode = fabricStyle.ordinal
         gpuMeshes.forEach { mesh ->
             mesh.positions.position(0)
             mesh.normals.position(0)
@@ -100,8 +98,11 @@ internal class Vipx3DRenderer : GLSurfaceView.Renderer {
             GLES30.glVertexAttribPointer(positionLocation, 3, GLES30.GL_FLOAT, false, 0, mesh.positions)
             GLES30.glEnableVertexAttribArray(normalLocation)
             GLES30.glVertexAttribPointer(normalLocation, 3, GLES30.GL_FLOAT, false, 0, mesh.normals)
-            GLES30.glUniform4fv(colorLocation, 1, shade, 0)
-            GLES30.glUniform1i(styleLocation, styleCode)
+            val material = garmentColor.copyOf()
+            val isOpaqueLining = mesh.sourceBone.startsWith("lining-")
+            material[3] = if (isOpaqueLining) 1.0f else 0.34f
+            GLES30.glUniform4fv(colorLocation, 1, material, 0)
+            GLES30.glUniform1i(styleLocation, if (isOpaqueLining) 0 else fabricStyle.ordinal)
             GLES30.glDrawElements(GLES30.GL_TRIANGLES, mesh.indexCount, GLES30.GL_UNSIGNED_SHORT, mesh.indices)
             GLES30.glDisableVertexAttribArray(positionLocation)
             GLES30.glDisableVertexAttribArray(normalLocation)
@@ -143,7 +144,7 @@ internal class Vipx3DRenderer : GLSurfaceView.Renderer {
                 indices[i * 3 + 2] = face[2].toShort()
             }
             gpuMeshes += GpuMesh(floatBuffer(positions), floatBuffer(normals),
-                shortBuffer(indices), indices.size)
+                shortBuffer(indices), indices.size, mesh.sourceBone)
             }
         }
         uploadedRevision = revision
@@ -194,7 +195,8 @@ internal class Vipx3DRenderer : GLSurfaceView.Renderer {
         val positions: FloatBuffer,
         val normals: FloatBuffer,
         val indices: ShortBuffer,
-        val indexCount: Int
+        val indexCount: Int,
+        val sourceBone: String
     )
 
     private companion object {
