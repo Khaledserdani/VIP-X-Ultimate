@@ -137,7 +137,7 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
                         consentLauncher.launch(manager.createScreenCaptureIntent())
                     }
                 },
-                enabled = activity != null && !running && hostConsentConfirmed,
+                enabled = activity != null && !running && (!garmentEnabled || hostConsentConfirmed),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(if (garmentEnabled) "تشغيل المعاينة فوق التطبيقات الأخرى" else "مشاركة الشاشة وتحليل الأجسام")
