@@ -243,6 +243,54 @@ internal object BodyVolumeMeshBuilder3D {
         return mesh.takeIf { it.validate().isEmpty() }
     }
 
+    fun buildSphere(
+        center: Vec3,
+        radiusMetres: Double,
+        meshName: String,
+        latitudeSegments: Int = 8,
+        longitudeSegments: Int = 12
+    ): TriangleMesh3D? {
+        if (!center.isFinite() || !radiusMetres.isFinite() || radiusMetres <= 0.0 ||
+            latitudeSegments < 4 || longitudeSegments < 6) return null
+        val vertices = ArrayList<Vec3>((latitudeSegments - 1) * longitudeSegments + 2)
+        for (lat in 1 until latitudeSegments) {
+            val phi = Math.PI * lat / latitudeSegments
+            val ringRadius = radiusMetres * kotlin.math.sin(phi)
+            val y = radiusMetres * kotlin.math.cos(phi)
+            for (lon in 0 until longitudeSegments) {
+                val theta = 2.0 * Math.PI * lon / longitudeSegments
+                vertices += center + Vec3(
+                    ringRadius * kotlin.math.cos(theta),
+                    y,
+                    ringRadius * kotlin.math.sin(theta)
+                )
+            }
+        }
+        val top = vertices.size
+        vertices += center + Vec3(0.0, radiusMetres, 0.0)
+        val bottom = vertices.size
+        vertices += center + Vec3(0.0, -radiusMetres, 0.0)
+        val ringCount = latitudeSegments - 1
+        val faces = ArrayList<IntArray>(longitudeSegments * (ringCount * 2))
+        for (ring in 0 until ringCount - 1) for (lon in 0 until longitudeSegments) {
+            val next = (lon + 1) % longitudeSegments
+            val a = ring * longitudeSegments + lon
+            val b = ring * longitudeSegments + next
+            val c = (ring + 1) * longitudeSegments + lon
+            val d = (ring + 1) * longitudeSegments + next
+            faces += intArrayOf(a, c, b)
+            faces += intArrayOf(b, c, d)
+        }
+        for (lon in 0 until longitudeSegments) {
+            val next = (lon + 1) % longitudeSegments
+            faces += intArrayOf(top, lon, next)
+            val last = (ringCount - 1) * longitudeSegments
+            faces += intArrayOf(bottom, last + next, last + lon)
+        }
+        return TriangleMesh3D(vertices, faces, meshName, estimatedGeometry = true)
+            .takeIf { it.validate().isEmpty() }
+    }
+
     fun buildRig(rig: ArticulatedRig3D, radialSegments: Int = 16): List<TriangleMesh3D> {
         require(rig.validate().isEmpty()) { rig.validate().joinToString() }
         return rig.bones.mapNotNull { bone ->
