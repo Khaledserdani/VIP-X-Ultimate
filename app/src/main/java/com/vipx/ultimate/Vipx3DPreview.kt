@@ -11,6 +11,40 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
 
+internal data class PackedVipx3DGeometry(
+    val vertices: FloatArray,
+    val triangles: IntArray
+)
+
+internal object Vipx3DGeometryPacker {
+    /** Pack multiple meshes into one bounded mesh for the renderer and Android broadcast. */
+    fun pack(meshes: List<TriangleMesh3D>, maxVertices: Int = 65535): PackedVipx3DGeometry? {
+        if (meshes.isEmpty() || meshes.any { it.validate().isNotEmpty() }) return null
+        val vertexCount = meshes.sumOf { it.vertices.size }
+        val triangleCount = meshes.sumOf { it.triangles.size }
+        if (vertexCount !in 6..maxVertices || triangleCount == 0) return null
+        val vertices = FloatArray(vertexCount * 3)
+        val triangles = IntArray(triangleCount * 3)
+        var vertexCursor = 0
+        var triangleCursor = 0
+        var vertexBase = 0
+        meshes.forEach { mesh ->
+            mesh.vertices.forEach { point ->
+                vertices[vertexCursor++] = point.x.toFloat()
+                vertices[vertexCursor++] = point.y.toFloat()
+                vertices[vertexCursor++] = point.z.toFloat()
+            }
+            mesh.triangles.forEach { face ->
+                triangles[triangleCursor++] = face[0] + vertexBase
+                triangles[triangleCursor++] = face[1] + vertexBase
+                triangles[triangleCursor++] = face[2] + vertexBase
+            }
+            vertexBase += mesh.vertices.size
+        }
+        return PackedVipx3DGeometry(vertices, triangles)
+    }
+}
+
 /** In-app surface that uses the exact GLES3 renderer used by the cross-app overlay. */
 internal class Vipx3DPreviewSurface(context: Context) : GLSurfaceView(context) {
     private val sceneRenderer = Vipx3DRenderer()
@@ -32,8 +66,22 @@ internal class Vipx3DPreviewSurface(context: Context) : GLSurfaceView(context) {
             requestRender()
             return
         }
-        val points = vertices.asList().chunked(3).map { Vec3(it[0].toDouble(), it[1].toDouble(), it[2].toDouble()) }
-        val faces = indices.asList().chunked(3).map { it.toIntArray() }
+        val points = ArrayList<Vec3>(vertices.size / 3)
+        var vertexIndex = 0
+        while (vertexIndex < vertices.size) {
+            points += Vec3(
+                vertices[vertexIndex].toDouble(),
+                vertices[vertexIndex + 1].toDouble(),
+                vertices[vertexIndex + 2].toDouble()
+            )
+            vertexIndex += 3
+        }
+        val faces = ArrayList<IntArray>(indices.size / 3)
+        var index = 0
+        while (index < indices.size) {
+            faces += intArrayOf(indices[index], indices[index + 1], indices[index + 2])
+            index += 3
+        }
         val mesh = TriangleMesh3D(points, faces, "live-garment-preview", estimatedGeometry = true)
         sceneRenderer.submitScene(if (mesh.validate().isEmpty()) listOf(mesh) else emptyList())
         requestRender()
