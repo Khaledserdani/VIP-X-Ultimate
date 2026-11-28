@@ -204,8 +204,13 @@ internal object LocalLlmRuntime {
         }
     }
 
-    suspend fun analyzeGarmentTeam(garmentName: String, colorName: String, styleName: String): List<Pair<String, String>> {
-        val context = "التصميم: $garmentName؛ اللون: $colorName؛ الخامة/النمط: $styleName. لا توجد قياسات جسم مدخلة."
+    suspend fun analyzeGarmentTeam(
+        garmentName: String,
+        colorName: String,
+        styleName: String,
+        bodyAnalysis: String
+    ): List<Pair<String, String>> {
+        val context = "التصميم: $garmentName؛ اللون: $colorName؛ الخامة/النمط: $styleName.\nبيانات الجسم والحركة المستخرجة من الإطار الحي:\n$bodyAnalysis"
         val roles = listOf(
             "مساعد القياس والملاءمة" to "قيّم القصّة والاتساع ونقاط الملاءمة. لا تخترع قياسات جسم؛ اطلب قياسات فعلية عند الحاجة.",
             "مساعد القماش والبطانة" to "اقترح خامة وطبقات قماش وبطانة داخلية مدمجة ومحددة في الباترون، وتجنب مظهر الطبقة السميكة.",
