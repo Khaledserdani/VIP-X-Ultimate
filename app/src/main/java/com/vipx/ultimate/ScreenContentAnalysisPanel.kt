@@ -44,6 +44,7 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
     var detected by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("تحليل محتوى الشاشة متوقف") }
     var garmentVertices by remember { mutableStateOf<FloatArray?>(null) }
+    var garmentContour by remember { mutableStateOf<FloatArray?>(null) }
 
     val consentLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -75,6 +76,7 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
                     ?: "حالة تحليل الشاشة غير معروفة"
                 detected = intent.getBooleanExtra(ScreenCaptureAnalysisService.EXTRA_DETECTED, false)
                 garmentVertices = intent.getFloatArrayExtra(ScreenCaptureAnalysisService.EXTRA_GARMENT_VERTICES)
+                garmentContour = intent.getFloatArrayExtra(ScreenCaptureAnalysisService.EXTRA_GARMENT_CONTOUR)
                 if (status.contains("إيقاف") || status.contains("أوقف") || status.contains("توقف") || status.contains("ألغى") || status.contains("تعذر")) {
                     running = false
                 }
@@ -148,7 +150,7 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
             if (detected && garmentEnabled) {
                 Text("تم تتبع الجسم • القالب يبقى ثابتاً عند تعذر تحديث نقاط الجسم", color = Color(0xFF43E0C6))
                 Text("الملابس الافتراضية تتبع الجسم • الطبقة العائمة تعمل فوق التطبيقات", color = Color.White)
-                LiveGarmentPreview(garmentVertices, selectedGarmentColorHex, selectedGarmentStyle)
+                LiveGarmentPreview(garmentVertices, selectedGarmentColorHex, selectedGarmentStyle, garmentContour)
                 Text("طبقة مبطنة وغير كاشفة • تظهر فوق التطبيقات بعد منح الأذونات", color = Color(0xFFA8B9CA))
             } else if (detected) {
                 Text("تم تتبع منطقة الجسم. تركيب الملابس متوقف من الزر الرئيسي.", color = Color(0xFFA8B9CA))
