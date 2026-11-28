@@ -18,6 +18,8 @@ import kotlin.math.sqrt
  */
 internal class Vipx3DRenderer : GLSurfaceView.Renderer {
     @Volatile private var sceneMeshes: List<TriangleMesh3D> = emptyList()
+    @Volatile private var sceneRevision: Long = 0L
+    private var uploadedRevision: Long = -1L
     private val gpuMeshes = mutableListOf<GpuMesh>()
     private var program = 0
     private var positionLocation = -1
@@ -31,14 +33,14 @@ internal class Vipx3DRenderer : GLSurfaceView.Renderer {
     fun submitScene(meshes: List<TriangleMesh3D>) {
         require(meshes.all { it.validate().isEmpty() })
         sceneMeshes = meshes.toList()
+        sceneRevision++
     }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         GLES30.glClearColor(0f, 0f, 0f, 0f)
         GLES30.glEnable(GLES30.GL_DEPTH_TEST)
         GLES30.glDepthFunc(GLES30.GL_LEQUAL)
-        GLES30.glEnable(GLES30.GL_CULL_FACE)
-        GLES30.glCullFace(GLES30.GL_BACK)
+        GLES30.glDisable(GLES30.GL_CULL_FACE)
         program = linkProgram(VERTEX_SHADER, FRAGMENT_SHADER)
         positionLocation = GLES30.glGetAttribLocation(program, "aPosition")
         normalLocation = GLES30.glGetAttribLocation(program, "aNormal")
@@ -55,7 +57,7 @@ internal class Vipx3DRenderer : GLSurfaceView.Renderer {
     }
 
     override fun onDrawFrame(gl: GL10?) {
-        if (gpuMeshes.size != sceneMeshes.size) rebuildGpuMeshes()
+        if (uploadedRevision != sceneRevision) rebuildGpuMeshes()
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
         if (program == 0) return
         GLES30.glUseProgram(program)
@@ -80,7 +82,9 @@ internal class Vipx3DRenderer : GLSurfaceView.Renderer {
 
     private fun rebuildGpuMeshes() {
         gpuMeshes.clear()
-        sceneMeshes.forEach { mesh ->
+        val snapshot = sceneMeshes
+        val revision = sceneRevision
+        snapshot.forEach { mesh ->
             if (mesh.vertices.size > 65535) return@forEach
             val positions = FloatArray(mesh.vertices.size * 3)
             mesh.vertices.forEachIndexed { i, p ->
@@ -112,6 +116,7 @@ internal class Vipx3DRenderer : GLSurfaceView.Renderer {
             gpuMeshes += GpuMesh(floatBuffer(positions), floatBuffer(normals),
                 shortBuffer(indices), indices.size)
         }
+        uploadedRevision = revision
     }
 
     private fun floatBuffer(values: FloatArray): FloatBuffer =
