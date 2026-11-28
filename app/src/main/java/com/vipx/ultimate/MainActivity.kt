@@ -148,6 +148,7 @@ private fun VipBuilderScreen(loadApps:()->List<InstalledApp>){
     var modelStatus by remember { mutableStateOf("") }
     var selectedGarmentColorHex by remember { mutableStateOf("#FFFFFF") }
     var selectedGarmentStyle by remember { mutableStateOf(SheerGarmentStyle.CHIFFON_OVERLAY) }
+    var garmentEnabled by remember { mutableStateOf(false) }
 
     fun startLocalModelSetup() {
         if (modelDownloading || modelReady) return
@@ -252,9 +253,21 @@ private fun VipBuilderScreen(loadApps:()->List<InstalledApp>){
             }
             Text("مصادر تحليل الجسم", color = Mint, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Text("ابدأ باختيار صورة أو فيديو، أو فعّل تحليل الشاشة أثناء عرض بث مسموح به. لا تحتاج لاختيار لون أو لباس لبدء التحليل.", color = Soft, fontSize = 12.sp)
-            ImagePoseAnalysisPanel(selectedGarmentColorHex, selectedGarmentStyle)
-            VideoPoseAnalysisPanel(selectedGarmentColorHex, selectedGarmentStyle)
-            ScreenContentAnalysisPanel(selectedGarmentColorHex, selectedGarmentStyle)
+            Button(
+                onClick = { garmentEnabled = !garmentEnabled },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (garmentEnabled) "إيقاف تركيب الملابس الافتراضية" else "تشغيل تركيب الملابس الافتراضية")
+            }
+            Text(
+                if (garmentEnabled) "التركيب مفعّل • يعتمد على نقاط الجسم لا على الوجه"
+                else "التركيب متوقف • يمكنك تشغيله بزر واحد للصور والفيديو والبث",
+                color = if (garmentEnabled) Mint else Soft,
+                fontSize = 12.sp
+            )
+            ImagePoseAnalysisPanel(selectedGarmentColorHex, selectedGarmentStyle, garmentEnabled)
+            VideoPoseAnalysisPanel(selectedGarmentColorHex, selectedGarmentStyle, garmentEnabled)
+            ScreenContentAnalysisPanel(selectedGarmentColorHex, selectedGarmentStyle, garmentEnabled)
             LiveCameraPanel()
             SheerGarmentPicker(onConfirm = { garmentName, colorName, colorHex, style ->
                 selectedGarmentColorHex = colorHex
