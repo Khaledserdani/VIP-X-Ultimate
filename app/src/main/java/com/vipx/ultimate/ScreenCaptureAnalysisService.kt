@@ -137,7 +137,7 @@ internal class ScreenCaptureAnalysisService : Service() {
 
         showGarmentOverlay = intent.getBooleanExtra(EXTRA_SHOW_OVERLAY, false)
         overlayColorHex = intent.getStringExtra(EXTRA_GARMENT_COLOR) ?: "#FFFFFF"
-        overlayStyle = runCatching { SheerGarmentStyle.valueOf(intent.getStringExtra(EXTRA_GARMENT_STYLE) ?: SheerGarmentStyle.OPAQUE_SWIMWEAR.name) }.getOrDefault(SheerGarmentStyle.CHIFFON_OVERLAY)
+        overlayStyle = runCatching { SheerGarmentStyle.valueOf(intent.getStringExtra(EXTRA_GARMENT_STYLE) ?: SheerGarmentStyle.OPAQUE_SWIMWEAR.name) }.getOrDefault(SheerGarmentStyle.OPAQUE_SWIMWEAR)
 
         try {
             val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
