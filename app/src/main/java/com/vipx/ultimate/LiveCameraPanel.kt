@@ -40,7 +40,6 @@ import java.util.concurrent.Executors
  */
 @Composable
 internal fun LiveCameraPanel(
-    garmentEnabled: Boolean,
     garmentColorHex: String,
     garmentStyle: SheerGarmentStyle
 ) {
@@ -91,7 +90,6 @@ internal fun LiveCameraPanel(
             if (running && activity != null) {
                 CameraXLivePreview(
                     activity = activity,
-                    garmentEnabled = garmentEnabled,
                     garmentColorHex = garmentColorHex,
                     garmentStyle = garmentStyle,
                     onStatus = { status = it },
@@ -146,11 +144,7 @@ private fun CameraXLivePreview(
                         onGeometry(null, null)
                     } else {
                         onStatus("الكاميرا تعمل • تتبع الهيكل وتحديث مجسم الملابس 3D")
-                        if (garmentEnabled && geometry != null) {
-                            onGeometry(geometry.vertices, geometry.triangles)
-                        } else if (!garmentEnabled) {
-                            onGeometry(null, null)
-                        }
+                        if (geometry != null) onGeometry(geometry.vertices, geometry.triangles)
                     }
                 }
             },
