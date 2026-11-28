@@ -50,6 +50,8 @@ internal class ScreenCaptureAnalysisService : Service() {
         const val EXTRA_GARMENT_VERTICES = "garment_vertices"
         const val EXTRA_GARMENT_CONTOUR = "garment_contour"
         const val EXTRA_GARMENT_LEGS = "garment_legs"
+        const val EXTRA_3D_VERTICES = "garment_3d_vertices"
+        const val EXTRA_3D_TRIANGLES = "garment_3d_triangles"
         const val EXTRA_SHOW_OVERLAY = "show_garment_overlay"
         const val EXTRA_GARMENT_COLOR = "garment_color"
         const val EXTRA_GARMENT_STYLE = "garment_style"
@@ -69,6 +71,7 @@ internal class ScreenCaptureAnalysisService : Service() {
     private var overlayManager: WindowManager? = null
     private var overlayColorHex = "#FFFFFF"
     private var overlayStyle = SheerGarmentStyle.CHIFFON_OVERLAY
+    private val previewClothRuntime = Vipx3DClothRuntime(rows = 8, columns = 10)
 
     private val projectionCallback = object : MediaProjection.Callback() {
         override fun onStop() {
@@ -325,6 +328,35 @@ internal class ScreenCaptureAnalysisService : Service() {
                 activeOverlay?.clear()
             }
         }
+        val previewMeshes = if (garmentRig3D != null) {
+            runCatching {
+                Vipx3DSceneBuilder.build(garmentRig3D).garmentMeshes +
+                    previewClothRuntime.update(garmentRig3D)
+            }.getOrDefault(emptyList())
+        } else {
+            previewClothRuntime.reset()
+            emptyList()
+        }
+        val vertexCount = previewMeshes.sumOf { it.vertices.size }
+        val triangleCount = previewMeshes.sumOf { it.triangles.size }
+        val previewVertices = if (vertexCount > 0) FloatArray(vertexCount * 3) else null
+        val previewTriangles = if (triangleCount > 0) IntArray(triangleCount * 3) else null
+        if (previewVertices != null && previewTriangles != null) {
+            var vertexOffset = 0
+            var triangleOffset = 0
+            previewMeshes.forEach { mesh ->
+                mesh.vertices.forEach { point ->
+                    previewVertices[vertexOffset++] = point.x.toFloat()
+                    previewVertices[vertexOffset++] = point.y.toFloat()
+                    previewVertices[vertexOffset++] = point.z.toFloat()
+                }
+                mesh.triangles.forEach { face ->
+                    previewTriangles[triangleOffset++] = face[0] + vertexOffset / 3 - mesh.vertices.size
+                    previewTriangles[triangleOffset++] = face[1] + vertexOffset / 3 - mesh.vertices.size
+                    previewTriangles[triangleOffset++] = face[2] + vertexOffset / 3 - mesh.vertices.size
+                }
+            }
+        }
         sendBroadcast(
             Intent(ACTION_STATUS)
                 .setPackage(packageName)
@@ -333,6 +365,8 @@ internal class ScreenCaptureAnalysisService : Service() {
                 .putExtra(EXTRA_GARMENT_VERTICES, garmentVertices)
                 .putExtra(EXTRA_GARMENT_CONTOUR, garmentContour)
                 .putExtra(EXTRA_GARMENT_LEGS, ArrayList(garmentLegs))
+                .putExtra(EXTRA_3D_VERTICES, previewVertices)
+                .putExtra(EXTRA_3D_TRIANGLES, previewTriangles)
         )
     }
 
@@ -376,6 +410,7 @@ internal class ScreenCaptureAnalysisService : Service() {
         stopping = true
         showGarmentOverlay = false
         detachGarmentOverlay()
+        previewClothRuntime.reset()
         runCatching { imageReader?.setOnImageAvailableListener(null, null) }
         runCatching { virtualDisplay?.release() }
         virtualDisplay = null
