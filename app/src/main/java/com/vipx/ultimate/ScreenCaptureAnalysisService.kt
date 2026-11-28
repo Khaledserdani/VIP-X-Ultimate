@@ -113,17 +113,23 @@ internal class ScreenCaptureAnalysisService : Service() {
             projection = mediaProjection
             mediaProjection.registerCallback(projectionCallback, Handler(mainLooper))
 
+            // Keep the last body-anchored mesh through temporary missed detections; face visibility is irrelevant.
+            var lastGarmentVertices: FloatArray? = null
             // Reuse the exact same on-device pose engine as the live camera path.
             processor = LiveFrameProcessor(
                 context = applicationContext,
                 onFrame = { frame ->
                     val mesh = frame?.takeIf { it.hasReliablePose() }?.let { PoseGarmentRig.build(it) }
-                    val vertices = mesh?.takeIf { it.valid }?.vertices?.flatMap { listOf(it.x, it.y) }?.toFloatArray()
+                    val freshVertices = mesh?.takeIf { it.valid }?.vertices
+                        ?.flatMap { listOf(it.x, it.y) }?.toFloatArray()
+                    if (freshVertices != null) lastGarmentVertices = freshVertices
+                    val vertices = freshVertices ?: lastGarmentVertices
                     publish(
-                        status = if (vertices != null)
-                            "تحليل البث يعمل • تم تتبع الجسم وتجهيز قالب الملابس"
-                        else
-                            "تحليل البث يعمل • لا توجد نقاط كافية لتركيب الملابس الآن",
+                        status = when {
+                            freshVertices != null -> "تحليل البث يعمل • القالب مثبت على نقاط الجسم"
+                            vertices != null -> "لم تُحدّث نقاط الجسم في هذه اللقطة • القالب ثابت على آخر موضع موثوق"
+                            else -> "تحليل البث يعمل • في انتظار ظهور منطقة جسم واضحة"
+                        },
                         detected = vertices != null,
                         garmentVertices = vertices
                     )
