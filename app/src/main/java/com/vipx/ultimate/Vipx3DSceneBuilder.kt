@@ -1,12 +1,18 @@
 package com.vipx.ultimate
 
+/** Body proxy is retained for fitting/collision; only garment meshes are rendered over the source frame. */
+internal data class Vipx3DScene(
+    val bodyCollisionMeshes: List<TriangleMesh3D>,
+    val garmentMeshes: List<TriangleMesh3D>
+)
+
 /**
  * Creates distinct body and garment volumes from one tracked 3D pose.
  * Cross-section depth and garment ease are explicit modelling estimates;
  * only joint locations come from the tracked frame.
  */
 internal object Vipx3DSceneBuilder {
-    fun build(rig: ArticulatedRig3D, garmentEase: Double = 0.018): List<TriangleMesh3D> {
+    fun build(rig: ArticulatedRig3D, garmentEase: Double = 0.018): Vipx3DScene {
         require(rig.validate().isEmpty())
         require(garmentEase.isFinite() && garmentEase >= 0.0)
 
@@ -37,6 +43,6 @@ internal object Vipx3DSceneBuilder {
             )?.let(garment::add)
         }
         BodyVolumeMeshBuilder3D.buildTorso(sections, 24, garmentEase)?.let(garment::add)
-        return body + garment
+        return Vipx3DScene(body, garment)
     }
 }
