@@ -78,7 +78,7 @@ internal fun ImagePoseAnalysisPanel(selectedColorHex: String, selectedStyle: She
                             val motion = BodyMotionState(BodyMotionEvent.UNKNOWN, 0.0, 0.0)
                             val bodyTeamReport = if (frame != null && rig != null) {
                                 BodyAwareGarmentTeam.analyze(frame, rig, selectedStyle, motion)
-                                    .joinToString("\\n") { (role, report) -> "$role: $report" }
+                                    .joinToString("\n") { (role, report) -> "$role: $report" }
                             } else ""
                             val mesh = frame?.takeIf { it.hasReliablePose() }?.let { PoseGarmentRig.build(it) }
                             val preview = if (mesh?.valid == true) {
