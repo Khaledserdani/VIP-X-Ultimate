@@ -55,6 +55,7 @@ internal class ScreenCaptureAnalysisService : Service() {
         const val EXTRA_SHOW_OVERLAY = "show_garment_overlay"
         const val EXTRA_GARMENT_COLOR = "garment_color"
         const val EXTRA_GARMENT_STYLE = "garment_style"
+        const val EXTRA_BODY_TEAM_REPORT = "body_team_report"
         private const val LIVE_TRYON_PREFS = "vipx_live_tryon_state"
         private const val PREF_CAPTURE_ACTIVE = "screen_capture_active"
         private const val PREF_OVERLAY_ENABLED = "garment_overlay_enabled"
@@ -167,6 +168,10 @@ internal class ScreenCaptureAnalysisService : Service() {
                     val mesh = frame?.takeIf { it.hasReliablePose() }?.let { PoseGarmentRig.build(it) }
                     val rig3D = frame?.takeIf { it.hasReliablePose() }?.let { MediaPipeWorldRigAdapter.from(it) }
                     val motion = rig3D?.let { motionTracker.update(it) }
+                    val bodyTeamReport = if (frame != null && rig3D != null && motion != null) {
+                        BodyAwareGarmentTeam.analyze(frame, rig3D, overlayStyle, motion)
+                            .joinToString("\\n") { (role, report) -> "$role: $report" }
+                    } else ""
                     val freshVertices = mesh?.takeIf { it.valid }?.vertices
                         ?.flatMap { listOf(it.x, it.y) }?.toFloatArray()
                     val freshContour = mesh?.takeIf { it.valid }?.torsoContour
@@ -216,7 +221,8 @@ internal class ScreenCaptureAnalysisService : Service() {
                         garmentVertices = vertices,
                         garmentContour = contour,
                         garmentLegs = if (vertices == null) emptyList() else lastGarmentLegs,
-                        garmentRig3D = rig3D
+                        garmentRig3D = rig3D,
+                        bodyTeamReport = bodyTeamReport
                     )
                 },
                 onError = { error ->
@@ -325,7 +331,8 @@ internal class ScreenCaptureAnalysisService : Service() {
         garmentVertices: FloatArray? = null,
         garmentContour: FloatArray? = null,
         garmentLegs: List<FloatArray> = emptyList(),
-        garmentRig3D: ArticulatedRig3D? = null
+        garmentRig3D: ArticulatedRig3D? = null,
+        bodyTeamReport: String = ""
     ) {
         if (showGarmentOverlay) Handler(mainLooper).post {
             val activeOverlay = overlayView
@@ -364,6 +371,7 @@ internal class ScreenCaptureAnalysisService : Service() {
                 .putExtra(EXTRA_GARMENT_LEGS, ArrayList(garmentLegs))
                 .putExtra(EXTRA_3D_VERTICES, packedPreview?.vertices)
                 .putExtra(EXTRA_3D_TRIANGLES, packedPreview?.triangles)
+                .putExtra(EXTRA_BODY_TEAM_REPORT, bodyTeamReport)
         )
     }
 
