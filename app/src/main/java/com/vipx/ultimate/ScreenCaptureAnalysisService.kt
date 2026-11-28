@@ -70,7 +70,7 @@ internal class ScreenCaptureAnalysisService : Service() {
     private var overlayView: HybridGarmentOverlayView? = null
     private var overlayManager: WindowManager? = null
     private var overlayColorHex = "#FFFFFF"
-    private var overlayStyle = SheerGarmentStyle.CHIFFON_OVERLAY
+    private var overlayStyle = SheerGarmentStyle.OPAQUE_SWIMWEAR
     private val previewClothRuntime = Vipx3DClothRuntime(rows = 8, columns = 10)
 
     private val projectionCallback = object : MediaProjection.Callback() {
@@ -137,7 +137,7 @@ internal class ScreenCaptureAnalysisService : Service() {
 
         showGarmentOverlay = intent.getBooleanExtra(EXTRA_SHOW_OVERLAY, false)
         overlayColorHex = intent.getStringExtra(EXTRA_GARMENT_COLOR) ?: "#FFFFFF"
-        overlayStyle = runCatching { SheerGarmentStyle.valueOf(intent.getStringExtra(EXTRA_GARMENT_STYLE) ?: SheerGarmentStyle.CHIFFON_OVERLAY.name) }.getOrDefault(SheerGarmentStyle.CHIFFON_OVERLAY)
+        overlayStyle = runCatching { SheerGarmentStyle.valueOf(intent.getStringExtra(EXTRA_GARMENT_STYLE) ?: SheerGarmentStyle.OPAQUE_SWIMWEAR.name) }.getOrDefault(SheerGarmentStyle.CHIFFON_OVERLAY)
 
         try {
             val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
