@@ -66,7 +66,10 @@ internal class HybridGarmentOverlayView(context: Context) : FrameLayout(context)
         val motion = motionTracker.update(rig)
         val scene = runCatching { Vipx3DSceneBuilder.build(rig) }.getOrNull()
         val clothMeshes = runCatching { clothRuntime.update(rig, motion.event) }.getOrDefault(emptyList())
-        val garmentMeshes = scene?.garmentMeshes.orEmpty() + clothMeshes
+        val bodyOccluders = scene?.bodyCollisionMeshes.orEmpty().map {
+            it.copy(sourceBone = "occluder-" + it.sourceBone)
+        }
+        val garmentMeshes = bodyOccluders + scene?.garmentMeshes.orEmpty() + clothMeshes
         if (garmentMeshes.isNotEmpty()) {
             legacy.visibility = View.INVISIBLE
             threeD.showScene(garmentMeshes, colorHex, style)
