@@ -218,12 +218,9 @@ private fun VipBuilderScreen(){
                 scope.launch {
                     aiAdvice = if (LocalLlmRuntime.isReady()) {
                         runCatching {
-                            LocalLlmRuntime.generate(
-                                "حلل هذا التصميم لغرض تجربة الملابس الافتراضية فقط: $garmentName. " +
-                                    "اللون: $colorName. الخامة: $style. " +
-                                    "اقترح طريقة ملاءمة القماش والبطانة المدمجة مع الحركة، واذكر أن قياسات الجسم غير متاحة إن لم تُعطَ."
-                            )
-                        }.getOrElse { "تعذر التحليل المحلي: ${it.message ?: "خطأ"}" }
+                            LocalLlmRuntime.analyzeGarmentTeam(garmentName, colorName, style.name)
+                                .joinToString("\n\n") { (role, report) -> "$role: $report" }
+                        }.getOrElse { "تعذر تشغيل المساعدين المحليين: ${it.message ?: "خطأ"}" }
                     } else {
                         "النموذج المحلي غير جاهز؛ تم اختيار التصميم وستعمل معاينة التتبع دون التحليل اللغوي المحلي."
                     }
