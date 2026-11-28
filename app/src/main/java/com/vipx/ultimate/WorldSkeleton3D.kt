@@ -102,9 +102,23 @@ internal data class TriangleMesh3D(
         if (triangles.isEmpty()) add("mesh has no triangles")
         triangles.forEachIndexed { index, face ->
             if (face.size != 3 || face.any { it !in vertices.indices } ||
-                face.toSet().size != 3) add("invalid triangle at index $index")
+                face.toSet().size != 3) {
+                add("invalid triangle at index $index")
+            } else {
+                val a = vertices[face[0]]
+                val b = vertices[face[1]]
+                val c = vertices[face[2]]
+                if ((b - a).cross(c - a).length() < 1e-10) {
+                    add("degenerate triangle at index $index")
+                }
+            }
         }
-        if (vertices.map { it.z }.distinct().size < 2) add("mesh has no depth variation")
+        val varyingAxes = listOf(
+            vertices.map { it.x }.distinct().size,
+            vertices.map { it.y }.distinct().size,
+            vertices.map { it.z }.distinct().size
+        ).count { it > 1 }
+        if (varyingAxes < 2) add("mesh has no two-dimensional surface extent")
     }
 }
 
