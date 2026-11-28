@@ -56,6 +56,8 @@ internal class ScreenCaptureAnalysisService : Service() {
         const val EXTRA_GARMENT_COLOR = "garment_color"
         const val EXTRA_GARMENT_STYLE = "garment_style"
         const val EXTRA_BODY_TEAM_REPORT = "body_team_report"
+        const val EXTRA_3D_LINING_TRIANGLES = "3d_lining_triangles"
+        const val EXTRA_3D_OUTER_TRIANGLES = "3d_outer_triangles"
         private const val LIVE_TRYON_PREFS = "vipx_live_tryon_state"
         private const val PREF_CAPTURE_ACTIVE = "screen_capture_active"
         private const val PREF_OVERLAY_ENABLED = "garment_overlay_enabled"
@@ -371,6 +373,8 @@ internal class ScreenCaptureAnalysisService : Service() {
                 .putExtra(EXTRA_GARMENT_LEGS, ArrayList(garmentLegs))
                 .putExtra(EXTRA_3D_VERTICES, packedPreview?.vertices)
                 .putExtra(EXTRA_3D_TRIANGLES, packedPreview?.triangles)
+                .putExtra(EXTRA_3D_LINING_TRIANGLES, packedPreview?.liningTriangles)
+                .putExtra(EXTRA_3D_OUTER_TRIANGLES, packedPreview?.outerTriangles)
                 .putExtra(EXTRA_BODY_TEAM_REPORT, bodyTeamReport)
         )
     }
