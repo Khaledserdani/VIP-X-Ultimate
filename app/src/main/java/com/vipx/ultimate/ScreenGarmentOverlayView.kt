@@ -73,33 +73,8 @@ internal class ScreenGarmentOverlayView(context: Context) : View(context) {
         }
         canvas.drawPath(torso, bodyFill)
         canvas.drawPath(torso, seam)
-        // Subtle curved chest shaping seam follows the torso's lean and
-        // stays attached to the shoulder/hip-derived garment anchors.
-        if (v.size >= 34) {
-            val shapingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.argb(92, 255, 255, 255)
-                style = Paint.Style.STROKE
-                strokeWidth = (w / 650f).coerceAtLeast(1f)
-            }
-            fun bodySection(left: Int, right: Int, curve: Float) {
-                val dx = x(right) - x(left)
-                val dy = y(right) - y(left)
-                val length = kotlin.math.hypot(dx.toDouble(), dy.toDouble()).toFloat().coerceAtLeast(1f)
-                val bulge = minOf(w, h) * curve
-                val controlX = (x(left) + x(right)) * 0.5f - dy / length * bulge
-                val controlY = (y(left) + y(right)) * 0.5f + dx / length * bulge
-                val section = Path().apply {
-                    moveTo(x(left), y(left))
-                    quadTo(controlX, controlY, x(right), y(right))
-                }
-                canvas.drawPath(section, shapingPaint)
-            }
-            // Distinct shaping guides follow chest, abdomen and seat/hip
-            // anchors independently; none is fixed to horizontal screen axes.
-            bodySection(11, 12, 0.012f)
-            bodySection(13, 14, 0.006f)
-            bodySection(15, 16, -0.004f)
-        }
+        // Keep the overlay to the garment's external perimeter only.
+        // Do not draw internal anatomy-following guide lines.
         fun sleeve(a: Int, b: Int, c: Int) {
             val sx=x(a); val sy=y(a); val ex=x(b); val ey=y(b); val wx=x(c); val wy=y(c)
             val shoulderSpan = kotlin.math.hypot((x(1)-x(0)).toDouble(), (y(1)-y(0)).toDouble()).toFloat()
