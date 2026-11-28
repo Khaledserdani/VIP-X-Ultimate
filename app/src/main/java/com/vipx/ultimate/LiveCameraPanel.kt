@@ -40,6 +40,7 @@ import java.util.concurrent.Executors
  */
 @Composable
 internal fun LiveCameraPanel(
+    garmentEnabled: Boolean,
     garmentColorHex: String,
     garmentStyle: SheerGarmentStyle
 ) {
@@ -112,7 +113,6 @@ internal fun LiveCameraPanel(
 @Composable
 private fun CameraXLivePreview(
     activity: ComponentActivity,
-    garmentEnabled: Boolean,
     garmentColorHex: String,
     garmentStyle: SheerGarmentStyle,
     onStatus: (String) -> Unit,
