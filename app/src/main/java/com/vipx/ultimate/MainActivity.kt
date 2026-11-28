@@ -254,7 +254,7 @@ private fun VipBuilderScreen(loadApps:()->List<InstalledApp>){
             Text("ابدأ باختيار صورة أو فيديو، أو فعّل تحليل الشاشة أثناء عرض بث مسموح به. لا تحتاج لاختيار لون أو لباس لبدء التحليل.", color = Soft, fontSize = 12.sp)
             ImagePoseAnalysisPanel(selectedGarmentColorHex, selectedGarmentStyle)
             VideoPoseAnalysisPanel(selectedGarmentColorHex, selectedGarmentStyle)
-            ScreenContentAnalysisPanel()
+            ScreenContentAnalysisPanel(selectedGarmentColorHex, selectedGarmentStyle)
             LiveCameraPanel()
             SheerGarmentPicker(onConfirm = { garmentName, colorName, colorHex, style ->
                 selectedGarmentColorHex = colorHex
