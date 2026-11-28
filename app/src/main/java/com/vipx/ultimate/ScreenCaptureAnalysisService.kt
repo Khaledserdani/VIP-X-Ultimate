@@ -49,6 +49,7 @@ internal class ScreenCaptureAnalysisService : Service() {
         const val EXTRA_DETECTED = "detected"
         const val EXTRA_GARMENT_VERTICES = "garment_vertices"
         const val EXTRA_GARMENT_CONTOUR = "garment_contour"
+        const val EXTRA_GARMENT_LEGS = "garment_legs"
         const val EXTRA_SHOW_OVERLAY = "show_garment_overlay"
         const val EXTRA_GARMENT_COLOR = "garment_color"
         const val EXTRA_GARMENT_STYLE = "garment_style"
@@ -144,6 +145,7 @@ internal class ScreenCaptureAnalysisService : Service() {
             // Keep the last body-anchored mesh through temporary missed detections; face visibility is irrelevant.
             var lastGarmentVertices: FloatArray? = null
             var lastGarmentContour: FloatArray? = null
+            var lastGarmentLegs: List<FloatArray> = emptyList()
             var lastGarmentObservedAtMs = 0L
             val maxOverlayPredictionAgeMs = 350L
             // Reuse the exact same on-device pose engine as the live camera path.
@@ -155,9 +157,13 @@ internal class ScreenCaptureAnalysisService : Service() {
                         ?.flatMap { listOf(it.x, it.y) }?.toFloatArray()
                     val freshContour = mesh?.takeIf { it.valid }?.torsoContour
                         ?.takeIf { it.size >= 24 }?.flatMap { listOf(it.x, it.y) }?.toFloatArray()
+                    val freshLegs = mesh?.takeIf { it.valid }?.legContours?.map { panel ->
+                        panel.flatMap { listOf(it.x, it.y) }.toFloatArray()
+                    } ?: emptyList()
                     if (freshVertices != null) {
                         lastGarmentVertices = freshVertices
                         lastGarmentContour = freshContour
+                        lastGarmentLegs = freshLegs
                         lastGarmentObservedAtMs = SystemClock.elapsedRealtime()
                     }
                     val predictionAgeMs = SystemClock.elapsedRealtime() - lastGarmentObservedAtMs
@@ -168,6 +174,7 @@ internal class ScreenCaptureAnalysisService : Service() {
                     if (vertices == null) {
                         lastGarmentVertices = null
                         lastGarmentContour = null
+                        lastGarmentLegs = emptyList()
                     }
                     publish(
                         status = when {
@@ -177,7 +184,8 @@ internal class ScreenCaptureAnalysisService : Service() {
                         },
                         detected = vertices != null,
                         garmentVertices = vertices,
-                        garmentContour = contour
+                        garmentContour = contour,
+                        garmentLegs = if (vertices == null) emptyList() else lastGarmentLegs
                     )
                 },
                 onError = { error ->
@@ -280,11 +288,17 @@ internal class ScreenCaptureAnalysisService : Service() {
         }
     }
 
-    private fun publish(status: String, detected: Boolean, garmentVertices: FloatArray? = null, garmentContour: FloatArray? = null) {
+    private fun publish(
+        status: String,
+        detected: Boolean,
+        garmentVertices: FloatArray? = null,
+        garmentContour: FloatArray? = null,
+        garmentLegs: List<FloatArray> = emptyList()
+    ) {
         if (showGarmentOverlay) Handler(mainLooper).post {
             val activeOverlay = overlayView
             if (garmentVertices != null) {
-                activeOverlay?.update(garmentVertices, overlayColorHex, overlayStyle, garmentContour)
+                activeOverlay?.update(garmentVertices, overlayColorHex, overlayStyle, garmentContour, garmentLegs)
             } else {
                 // Remove stale garment pixels as soon as the body-tracking hold expires.
                 activeOverlay?.clear()
@@ -297,6 +311,7 @@ internal class ScreenCaptureAnalysisService : Service() {
                 .putExtra(EXTRA_DETECTED, detected)
                 .putExtra(EXTRA_GARMENT_VERTICES, garmentVertices)
                 .putExtra(EXTRA_GARMENT_CONTOUR, garmentContour)
+                .putExtra(EXTRA_GARMENT_LEGS, ArrayList(garmentLegs))
         )
     }
 
