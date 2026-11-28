@@ -29,10 +29,10 @@ internal object PoseMotionSmoothing {
         }
         if (displacements.size < 4) return 1f
         val sorted = displacements.sorted()
-        // The upper 80th percentile responds to a moving limb even when the
-        // torso stays still; a median would hide motion affecting fewer than
-        // half of the 33 landmarks.
-        val motion = sorted[((sorted.size - 1) * 0.80f).toInt()]
+        // Use peak valid-joint displacement: a fast hand/foot movement may
+        // affect fewer than 20% of landmarks while the torso remains still.
+        // Confidence filtering above rejects low-quality points first.
+        val motion = sorted.last()
         return when {
             motion >= 0.075f -> 0.94f
             motion >= 0.035f -> 0.86f
