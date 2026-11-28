@@ -12,11 +12,13 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,7 +42,7 @@ import androidx.core.content.ContextCompat
 internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selectedGarmentStyle: SheerGarmentStyle, garmentEnabled: Boolean) {
     val context = LocalContext.current
     val activity = context as? ComponentActivity
-    var running by remember { mutableStateOf(false) }
+    var running by remember { mutableStateOf(false) }\n    var hostConsentConfirmed by remember { mutableStateOf(false) }
     var detected by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("تحليل محتوى الشاشة متوقف") }
     var garmentVertices by remember { mutableStateOf<FloatArray?>(null) }
@@ -135,10 +137,10 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
                         consentLauncher.launch(manager.createScreenCaptureIntent())
                     }
                 },
-                enabled = activity != null && !running,
+                enabled = activity != null && !running && hostConsentConfirmed,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(if (garmentEnabled) "تشغيل الملابس فوق التطبيقات الأخرى" else "مشاركة الشاشة وتحليل الأجسام")
+                Text(if (garmentEnabled) "تشغيل المعاينة فوق التطبيقات الأخرى" else "مشاركة الشاشة وتحليل الأجسام")
             }
             OutlinedButton(
                 onClick = {
