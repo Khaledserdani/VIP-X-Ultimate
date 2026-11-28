@@ -44,7 +44,8 @@ internal fun LiveCameraPanel(
     garmentEnabled: Boolean,
     garmentColorHex: String,
     garmentStyle: SheerGarmentStyle,
-    autoStartRequest: Int
+    autoStartRequest: Int,
+    onBodyAnalysis: (String) -> Unit
 ) {
     val context = LocalContext.current
     val activity = context as? ComponentActivity
@@ -83,23 +84,18 @@ internal fun LiveCameraPanel(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text("الكاميرا المباشرة • تحليل محلي", color = Color(0xFF43E0C6))
-            Text("يبدأ التحليل فقط بعد ضغطك ومنح إذن الكاميرا. لا نحفظ الإطارات ولا نرفعها.", color = Color(0xFFA8B9CA))
-            Button(
-                onClick = {
-                    if (!permissionGranted) permissionRequest.launch(Manifest.permission.CAMERA)
-                    else {
-                        running = !running
-                        if (!running) {
-                            detected = false
-                            meshVertices = null
-                            meshTriangles = null
-                            status = "تم إيقاف الكاميرا والتحليل."
-                        }
-                    }
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(if (running) "إيقاف الكاميرا" else "تشغيل الكاميرا وتحليل الجسم")
+            Text("يبدأ التحليل بعد اعتماد التصميم ومنح إذن الكاميرا. لا نحفظ الإطارات ولا نرفعها.", color = Color(0xFFA8B9CA))
+            if (running) {
+                Button(
+                    onClick = {
+                        running = false
+                        detected = false
+                        meshVertices = null
+                        meshTriangles = null
+                        status = "تم إيقاف الكاميرا والتحليل."
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("إيقاف التجربة الحية") }
             }
             if (running && activity != null) {
                 CameraXLivePreview(
@@ -108,6 +104,7 @@ internal fun LiveCameraPanel(
                     garmentStyle = garmentStyle,
                     onStatus = { status = it },
                     onDetection = { detected = it },
+                    onBodyAnalysis = onBodyAnalysis,
                     onGeometry = { vertices, triangles ->
                         meshVertices = vertices
                         meshTriangles = triangles
@@ -130,6 +127,7 @@ private fun CameraXLivePreview(
     garmentStyle: SheerGarmentStyle,
     onStatus: (String) -> Unit,
     onDetection: (Boolean) -> Unit,
+    onBodyAnalysis: (String) -> Unit,
     onGeometry: (FloatArray?, IntArray?) -> Unit
 ) {
     val context = activity.applicationContext
@@ -146,6 +144,10 @@ private fun CameraXLivePreview(
             onFrame = { frame ->
                 val rig = frame?.let { MediaPipeWorldRigAdapter.from(it) }
                 val motion = rig?.let { motionTracker.update(it) }
+                val bodyReport = if (frame != null && rig != null && motion != null) {
+                    BodyAwareGarmentTeam.analyze(frame, rig, garmentStyle, motion)
+                        .joinToString("\n") { (role, report) -> "$role: $report" }
+                } else ""
                 val geometry = if (rig != null) runCatching {
                     val scene = Vipx3DSceneBuilder.build(rig)
                     val cloth = clothRuntime.update(rig, motion?.event ?: BodyMotionEvent.UNKNOWN)
@@ -154,6 +156,7 @@ private fun CameraXLivePreview(
                 activity.runOnUiThread {
                     val poseFound = rig != null
                     onDetection(poseFound)
+                    if (bodyReport.isNotBlank()) onBodyAnalysis(bodyReport)
                     if (!poseFound) {
                         onStatus("الكاميرا تعمل • لم تُكتشف وضعية جسم موثوقة")
                         onGeometry(null, null)
