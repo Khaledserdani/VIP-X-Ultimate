@@ -86,6 +86,13 @@ internal object PoseGarmentRig {
         val rightWaist = along(rightShoulder, rightHip, 0.58f)
         val leftChest = along(leftShoulder, leftHip, 0.28f)
         val rightChest = along(rightShoulder, rightHip, 0.28f)
+        // Separate fitting guides for abdomen and lower pelvis/seat. These
+        // follow each side independently so a bent or rotated torso is not
+        // flattened into horizontal screen-space bands.
+        val leftAbdomen = along(leftShoulder, leftHip, 0.76f)
+        val rightAbdomen = along(rightShoulder, rightHip, 0.76f)
+        val leftSeat = along(leftShoulder, leftHip, 0.91f)
+        val rightSeat = along(rightShoulder, rightHip, 0.91f)
 
         fun point(index: Int, fallback: BodyLandmark): BodyLandmark =
             frame.imageLandmarks.getOrNull(index) ?: fallback
@@ -120,7 +127,13 @@ internal object PoseGarmentRig {
             // Chest fitting anchors follow each side of the torso independently.
             // These are 2D garment guides, not a measured 3D anatomical surface.
             leftChest,
-            rightChest
+            rightChest,
+            // Abdomen and seat/hip shaping anchors; these are garment guides,
+            // not claims of hidden anatomical measurement.
+            leftAbdomen,
+            rightAbdomen,
+            leftSeat,
+            rightSeat
         )
         val sleeves = (if (leftArm.second) 1 else 0) + (if (rightArm.second) 1 else 0)
         val mostlyUpright = kotlin.math.abs(hipMidY - shoulderMidY) >
