@@ -80,13 +80,24 @@ internal class ScreenGarmentOverlayView(context: Context) : View(context) {
         }
         fun sleeve(a: Int, b: Int, c: Int) {
             val sx=x(a); val sy=y(a); val ex=x(b); val ey=y(b); val wx=x(c); val wy=y(c)
-            val dx=wx-sx; val dy=wy-sy
-            val length=kotlin.math.hypot(dx.toDouble(),dy.toDouble()).toFloat().coerceAtLeast(1f)
-            val nx=-dy/length*(w*.018f); val ny=dx/length*(w*.018f)
+            val shoulderSpan = kotlin.math.hypot((x(1)-x(0)).toDouble(), (y(1)-y(0)).toDouble()).toFloat()
+            val upperHalf = (shoulderSpan * .105f).coerceIn(w * .0035f, w * .018f)
+            val lowerHalf = (shoulderSpan * .075f).coerceIn(w * .0028f, w * .014f)
+            fun normal(ax: Float, ay: Float, bx: Float, by: Float, half: Float): Pair<Float,Float> {
+                val dx=bx-ax; val dy=by-ay
+                val length=kotlin.math.hypot(dx.toDouble(),dy.toDouble()).toFloat().coerceAtLeast(1f)
+                return Pair(-dy/length*half, dx/length*half)
+            }
+            val upper = normal(sx,sy,ex,ey,upperHalf)
+            val lower = normal(ex,ey,wx,wy,lowerHalf)
             val arm=Path().apply {
-                moveTo(sx+nx,sy+ny); lineTo(ex+nx*.8f,ey+ny*.8f)
-                lineTo(wx+nx*.5f,wy+ny*.5f); lineTo(wx-nx*.5f,wy-ny*.5f)
-                lineTo(ex-nx*.8f,ey-ny*.8f); lineTo(sx-nx,sy-ny); close()
+                moveTo(sx+upper.first,sy+upper.second)
+                lineTo(ex+upper.first,ey+upper.second)
+                lineTo(wx+lower.first,wy+lower.second)
+                lineTo(wx-lower.first,wy-lower.second)
+                lineTo(ex-upper.first,ey-upper.second)
+                lineTo(sx-upper.first,sy-upper.second)
+                close()
             }
             canvas.drawPath(arm,bodyFill); canvas.drawPath(arm,seam)
         }
