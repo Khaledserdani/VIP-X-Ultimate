@@ -42,7 +42,8 @@ import androidx.core.content.ContextCompat
 internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selectedGarmentStyle: SheerGarmentStyle, garmentEnabled: Boolean) {
     val context = LocalContext.current
     val activity = context as? ComponentActivity
-    var running by remember { mutableStateOf(false) }\n    var hostConsentConfirmed by remember { mutableStateOf(false) }
+    var running by remember { mutableStateOf(false) }
+    var hostConsentConfirmed by remember { mutableStateOf(false) }
     var detected by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("تحليل محتوى الشاشة متوقف") }
     var garmentVertices by remember { mutableStateOf<FloatArray?>(null) }
