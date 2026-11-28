@@ -140,6 +140,7 @@ private fun VipBuilderScreen(){
     var showAdultConfirmation by remember { mutableStateOf(false) }
     var selectedGarmentName by remember { mutableStateOf("اختر تصميماً من المجموعة") }
     var autoStartTryOnRequest by remember { mutableIntStateOf(0) }
+    var selectedInputSource by remember { mutableStateOf("screen") }
     var modelStatus by remember { mutableStateOf("الذكاء المحلي: يتحقق من توفر النموذج على الهاتف") }
     var aiAdvice by remember { mutableStateOf("اختر لباساً لبدء تحليل الخامة والقصّة محلياً عند توفر النموذج") }
 
@@ -212,6 +213,34 @@ private fun VipBuilderScreen(){
                 )
             }
 
+
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("مصدر التجربة الحية", color = Color.White, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = {
+                            if (selectedInputSource != "screen") {
+                                context.stopService(Intent(context, ScreenCaptureAnalysisService::class.java))
+                                selectedInputSource = "screen"
+                                if (selectedGarmentName != "اختر تصميماً من المجموعة") autoStartTryOnRequest++
+                            }
+                        }, modifier = Modifier.weight(1f)) { Text("تطبيق آخر / بث") }
+                        Button(onClick = {
+                            if (selectedInputSource != "camera") {
+                                context.stopService(Intent(context, ScreenCaptureAnalysisService::class.java))
+                                selectedInputSource = "camera"
+                                if (selectedGarmentName != "اختر تصميماً من المجموعة") autoStartTryOnRequest++
+                            }
+                        }, modifier = Modifier.weight(1f)) { Text("كاميرا الهاتف") }
+                    }
+                    Text(
+                        if (selectedInputSource == "screen") "سيبدأ تحليل الشاشة بعد اعتماد التصميم وموافقة Android."
+                        else "ستبدأ الكاميرا بعد اعتماد التصميم ومنح إذن الكاميرا.",
+                        color = Soft, fontSize = 11.sp
+                    )
+                }
+            }
+
             SheerGarmentPicker(ageLevel = selectedAgeLevel, onConfirm = { garmentName, colorName, colorHex, style ->
                 selectedGarmentName = garmentName
                 selectedGarmentColorHex = colorHex
@@ -240,7 +269,11 @@ private fun VipBuilderScreen(){
                 }
             }
 
-            ScreenContentAnalysisPanel(selectedGarmentColorHex, selectedGarmentStyle, garmentEnabled && coverageEnabled, autoStartTryOnRequest)
+            if (selectedInputSource == "screen") {
+                ScreenContentAnalysisPanel(selectedGarmentColorHex, selectedGarmentStyle, garmentEnabled && coverageEnabled, autoStartTryOnRequest)
+            } else {
+                LiveCameraPanel(garmentEnabled && coverageEnabled, selectedGarmentColorHex, selectedGarmentStyle, autoStartTryOnRequest)
+            }
 
             Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
