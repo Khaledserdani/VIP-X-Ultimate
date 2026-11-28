@@ -268,7 +268,7 @@ private fun VipBuilderScreen(loadApps:()->List<InstalledApp>){
             ImagePoseAnalysisPanel(selectedGarmentColorHex, selectedGarmentStyle, garmentEnabled)
             VideoPoseAnalysisPanel(selectedGarmentColorHex, selectedGarmentStyle, garmentEnabled)
             ScreenContentAnalysisPanel(selectedGarmentColorHex, selectedGarmentStyle, garmentEnabled)
-            LiveCameraPanel()
+            LiveCameraPanel(garmentEnabled, selectedGarmentColorHex, selectedGarmentStyle)
             SheerGarmentPicker(onConfirm = { garmentName, colorName, colorHex, style ->
                 selectedGarmentColorHex = colorHex
                 selectedGarmentStyle = style
