@@ -45,16 +45,21 @@ internal fun LiveGarmentPreview(
         }
         drawPath(torso, base)
         drawPath(torso, outline, style = Stroke(width = 2.dp.toPx()))
-        if (vertices.size >= 26) {
-            val chestSeam = Path().apply {
-                moveTo(p(11).x, p(11).y)
-                quadraticTo(
-                    (p(11).x + p(12).x) * .5f,
-                    (p(11).y + p(12).y) * .5f + size.height * .012f,
-                    p(12).x, p(12).y
-                )
+        if (vertices.size >= 34) {
+            fun bodySection(left: Int, right: Int, curve: Float) {
+                val section = Path().apply {
+                    moveTo(p(left).x, p(left).y)
+                    quadraticTo(
+                        (p(left).x + p(right).x) * .5f,
+                        (p(left).y + p(right).y) * .5f + size.height * curve,
+                        p(right).x, p(right).y
+                    )
+                }
+                drawPath(section, Color.White.copy(alpha = .38f), style = Stroke(width = 1.dp.toPx()))
             }
-            drawPath(chestSeam, Color.White.copy(alpha = .38f), style = Stroke(width = 1.dp.toPx()))
+            bodySection(11, 12, .012f) // chest
+            bodySection(13, 14, .006f) // abdomen
+            bodySection(15, 16, -.004f) // seat / hips
         }
         fun sleeve(a: Int, b: Int, c: Int) {
             val sh = p(a); val el = p(b); val wr = p(c)
