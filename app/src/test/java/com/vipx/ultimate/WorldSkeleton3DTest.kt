@@ -15,6 +15,19 @@ class WorldSkeleton3DTest {
         assertTrue(mesh.vertices.map { it.z }.distinct().size > 2)
     }
 
+    @Test fun jointShellIsAValidClosedThreeDimensionalVolume() {
+        val mesh = BodyVolumeMeshBuilder3D.buildSphere(
+            Vec3(0.1, 0.2, -0.1), 0.08, "elbow-shell", 8, 12
+        )
+        assertNotNull(mesh)
+        assertTrue(mesh!!.validate().isEmpty())
+        assertEquals(86, mesh.vertices.size)
+        assertEquals(168, mesh.triangles.size)
+        assertTrue(mesh.vertices.map { it.x }.distinct().size > 4)
+        assertTrue(mesh.vertices.map { it.y }.distinct().size > 4)
+        assertTrue(mesh.vertices.map { it.z }.distinct().size > 4)
+    }
+
     @Test fun rigRejectsMissingJointsAndZeroLengthBones() {
         val missing = ArticulatedRig3D(
             joints = mapOf("hip" to RigJoint3D("hip", Vec3(0.0, 0.0, 0.0), 0.9,
