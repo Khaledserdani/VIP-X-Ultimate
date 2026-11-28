@@ -36,6 +36,13 @@ class SheerGarmentCatalogTest {
         assertTrue(SheerGarmentCatalog.adultPresets.none { it.id in SheerGarmentCatalog.presets.map { normal -> normal.id } })
     }
 
+    @Test fun age21CollectionExtendsAdultCollectionWithDistinctFullyLinedDesigns() {
+        assertTrue(SheerGarmentCatalog.age21Presets.size > SheerGarmentCatalog.adultPresets.size)
+        assertTrue(SheerGarmentCatalog.age21Presets.all { SheerGarmentCatalog.validateForPreview(it) })
+        assertTrue(SheerGarmentCatalog.age21Presets.any { it.id == "21_couture_drape" })
+        assertTrue(SheerGarmentCatalog.age21Presets.any { it.id == "21_evening_satin" })
+    }
+
     @Test fun catalogLookupReturnsMatchingPreset() {
         val preset = SheerGarmentCatalog.byId("lace_sleeve")
         assertNotNull(preset)
