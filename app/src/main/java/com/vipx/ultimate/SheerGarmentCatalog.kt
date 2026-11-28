@@ -6,7 +6,8 @@ internal enum class SheerGarmentStyle {
     TULLE_LAYERED,
     LACE_OVERLAY,
     ORGANZA_LAYER,
-    MESH_PANEL
+    MESH_PANEL,
+    OPAQUE_SWIMWEAR
 }
 
 internal enum class ModernGarmentColor(val hex: String) {
