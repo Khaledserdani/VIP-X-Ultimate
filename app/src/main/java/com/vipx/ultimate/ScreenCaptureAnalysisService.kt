@@ -133,8 +133,17 @@ internal class ScreenCaptureAnalysisService : Service() {
             @Suppress("DEPRECATION")
             (getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager)
                 .defaultDisplay.getRealMetrics(metrics)
-            val width = metrics.widthPixels.coerceAtLeast(1)
-            val height = metrics.heightPixels.coerceAtLeast(1)
+            val sourceWidth = metrics.widthPixels.coerceAtLeast(1)
+            val sourceHeight = metrics.heightPixels.coerceAtLeast(1)
+            // Downscale the virtual display itself, not only the bitmap after
+            // capture. This bounds ImageReader buffers and avoids allocating
+            // several full-resolution phone-screen bitmaps on low-memory devices.
+            val captureScale = minOf(
+                1f,
+                640f / maxOf(sourceWidth, sourceHeight)
+            )
+            val width = (sourceWidth * captureScale).toInt().coerceAtLeast(1)
+            val height = (sourceHeight * captureScale).toInt().coerceAtLeast(1)
             val density = metrics.densityDpi
 
             captureThread = HandlerThread("VIPX-ScreenFrames").also { it.start() }
