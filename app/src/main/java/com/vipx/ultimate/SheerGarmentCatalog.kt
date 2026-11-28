@@ -28,7 +28,8 @@ internal enum class ModernGarmentColor(val hex: String) {
 internal enum class LiningCoverage {
     FULL_OPAQUE,
     OPAQUE_BODY_WITH_SHEER_SLEEVES,
-    OPAQUE_BASE_WITH_SHEER_OUTER_LAYER
+    OPAQUE_BASE_WITH_SHEER_OUTER_LAYER,
+    CONTOURED_OPAQUE_INSERTS
 }
 
 internal data class SheerGarmentPreset(
@@ -95,15 +96,15 @@ internal object SheerGarmentCatalog {
         SheerGarmentPreset(
             "adult_evening_lace", "فستان سهرة دانتيل مبطن",
             SheerGarmentStyle.LACE_OVERLAY, ModernGarmentColor.BURGUNDY,
-            LiningCoverage.FULL_OPAQUE,
-            "تصميم سهرة للبالغين مع بطانة معتمة كاملة وتفاصيل دانتيل خارجية",
+            LiningCoverage.CONTOURED_OPAQUE_INSERTS,
+            "قصة سهرة دانتيل مع إدخالات بطانة معتمة محددة ومندمجة في الباترون، وتفاصيل دانتيل خارجها",
             setOf("walk", "turn", "sit", "raise_arms")
         ),
         SheerGarmentPreset(
             "adult_swim_sport", "لباس سباحة رياضي مبطن",
             SheerGarmentStyle.MESH_PANEL, ModernGarmentColor.SAPPHIRE,
-            LiningCoverage.FULL_OPAQUE,
-            "تصميم سباحة رياضي ببطانة معتمة كاملة وألواح قماش شبكي زخرفية",
+            LiningCoverage.CONTOURED_OPAQUE_INSERTS,
+            "قصة سباحة عصرية بألواح بطانة معتمة مدمجة ومحددة عند مناطق التغطية، مع جوانب شبكية زخرفية",
             setOf("walk", "turn", "raise_arms")
         ),
         SheerGarmentPreset(
@@ -121,6 +122,7 @@ internal object SheerGarmentCatalog {
         preset.lining in setOf(
             LiningCoverage.FULL_OPAQUE,
             LiningCoverage.OPAQUE_BODY_WITH_SHEER_SLEEVES,
-            LiningCoverage.OPAQUE_BASE_WITH_SHEER_OUTER_LAYER
+            LiningCoverage.OPAQUE_BASE_WITH_SHEER_OUTER_LAYER,
+            LiningCoverage.CONTOURED_OPAQUE_INSERTS
         )
 }
