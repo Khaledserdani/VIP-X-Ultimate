@@ -148,7 +148,11 @@ private fun VipBuilderScreen(loadApps:()->List<InstalledApp>){
     var modelStatus by remember { mutableStateOf("") }
     var selectedGarmentColorHex by remember { mutableStateOf("#FFFFFF") }
     var selectedGarmentStyle by remember { mutableStateOf(SheerGarmentStyle.CHIFFON_OVERLAY) }
+    val tryOnPrefs = remember { context.getSharedPreferences("vipx_tryon_controls", Context.MODE_PRIVATE) }
     var garmentEnabled by remember { mutableStateOf(false) }
+    var adultModeEnabled by remember { mutableStateOf(tryOnPrefs.getBoolean("adult_mode_enabled", false)) }
+    var coverageEnabled by remember { mutableStateOf(tryOnPrefs.getBoolean("coverage_enabled", true)) }
+    var showAdultConfirmation by remember { mutableStateOf(false) }
 
     fun startLocalModelSetup() {
         if (modelDownloading || modelReady) return
@@ -265,10 +269,56 @@ private fun VipBuilderScreen(loadApps:()->List<InstalledApp>){
                 color = if (garmentEnabled) Mint else Soft,
                 fontSize = 12.sp
             )
-            ImagePoseAnalysisPanel(selectedGarmentColorHex, selectedGarmentStyle, garmentEnabled)
-            VideoPoseAnalysisPanel(selectedGarmentColorHex, selectedGarmentStyle, garmentEnabled)
-            ScreenContentAnalysisPanel(selectedGarmentColorHex, selectedGarmentStyle, garmentEnabled)
-            LiveCameraPanel(garmentEnabled, selectedGarmentColorHex, selectedGarmentStyle)
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(Modifier.weight(1f)) {
+                            Text("وضع +18", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(if (adultModeEnabled) "مفعّل • أزياء للبالغين فقط" else "مغلق", color = Soft, fontSize = 11.sp)
+                        }
+                        Switch(checked = adultModeEnabled, onCheckedChange = { requested ->
+                            if (requested) showAdultConfirmation = true
+                            else {
+                                adultModeEnabled = false
+                                tryOnPrefs.edit().putBoolean("adult_mode_enabled", false).apply()
+                            }
+                        })
+                    }
+                    Divider(color = Color(0xFF294158))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(Modifier.weight(1f)) {
+                            Text("طبقة التغطية الافتراضية", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(if (coverageEnabled) "مفعّلة • تظهر الملابس فوق الجسم" else "متوقفة • إخفاء طبقة الملابس", color = Soft, fontSize = 11.sp)
+                        }
+                        Switch(checked = coverageEnabled, onCheckedChange = {
+                            coverageEnabled = it
+                            tryOnPrefs.edit().putBoolean("coverage_enabled", it).apply()
+                        })
+                    }
+                }
+            }
+            if (showAdultConfirmation) {
+                AlertDialog(
+                    onDismissRequest = { showAdultConfirmation = false },
+                    title = { Text("تأكيد وضع +18") },
+                    text = { Text("أؤكد أن عمري 18 سنة أو أكثر، وأن استخدام تجربة الملابس سيكون على نفسي أو على أشخاص موافقين.") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            adultModeEnabled = true
+                            tryOnPrefs.edit().putBoolean("adult_mode_enabled", true).apply()
+                            showAdultConfirmation = false
+                        }) { Text("أؤكد، تشغيل") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showAdultConfirmation = false }) { Text("إلغاء") }
+                    }
+                )
+            }
+            val liveGarmentEnabled = garmentEnabled && coverageEnabled
+            ImagePoseAnalysisPanel(selectedGarmentColorHex, selectedGarmentStyle, liveGarmentEnabled)
+            VideoPoseAnalysisPanel(selectedGarmentColorHex, selectedGarmentStyle, liveGarmentEnabled)
+            ScreenContentAnalysisPanel(selectedGarmentColorHex, selectedGarmentStyle, liveGarmentEnabled)
+            LiveCameraPanel(liveGarmentEnabled, selectedGarmentColorHex, selectedGarmentStyle)
             SheerGarmentPicker(onConfirm = { garmentName, colorName, colorHex, style ->
                 selectedGarmentColorHex = colorHex
                 selectedGarmentStyle = style
