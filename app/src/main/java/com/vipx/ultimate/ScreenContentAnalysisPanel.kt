@@ -128,6 +128,12 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
                 "عند تفعيل الزر الرئيسي، تظهر طبقة الملابس فوق التطبيق المفتوح وتتبع الجسم دون الحاجة لظهور الوجه. يتطلب ذلك إذن الظهور فوق التطبيقات وموافقة مشاركة الشاشة من Android. الإطارات تعالج محلياً ولا تُحفظ أو تُرسل. التطبيقات التي تحمي الشاشة قد تمنع الالتقاط.",
                 color = Color(0xFFA8B9CA)
             )
+            if (garmentEnabled) {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Checkbox(checked = hostConsentConfirmed, onCheckedChange = { hostConsentConfirmed = it })
+                    Text("أكدت أن صاحب البث بالغ ووافق صراحةً على تجربة تبديل الملابس الافتراضية", color = Color.White)
+                }
+            }
             Button(
                 onClick = {
                     if (garmentEnabled && !Settings.canDrawOverlays(context)) {
