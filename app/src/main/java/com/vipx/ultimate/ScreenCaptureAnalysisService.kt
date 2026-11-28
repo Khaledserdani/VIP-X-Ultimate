@@ -271,7 +271,15 @@ internal class ScreenCaptureAnalysisService : Service() {
     }
 
     private fun publish(status: String, detected: Boolean, garmentVertices: FloatArray? = null) {
-        if (showGarmentOverlay && garmentVertices != null) Handler(mainLooper).post { overlayView?.update(garmentVertices, overlayColorHex, overlayStyle) }
+        if (showGarmentOverlay) Handler(mainLooper).post {
+            val activeOverlay = overlayView
+            if (garmentVertices != null) {
+                activeOverlay?.update(garmentVertices, overlayColorHex, overlayStyle)
+            } else {
+                // Remove stale garment pixels as soon as the body-tracking hold expires.
+                activeOverlay?.clear()
+            }
+        }
         sendBroadcast(
             Intent(ACTION_STATUS)
                 .setPackage(packageName)
