@@ -204,6 +204,23 @@ internal object LocalLlmRuntime {
         }
     }
 
+    suspend fun analyzeGarmentTeam(garmentName: String, colorName: String, styleName: String): List<Pair<String, String>> {
+        val context = "التصميم: $garmentName؛ اللون: $colorName؛ الخامة/النمط: $styleName. لا توجد قياسات جسم مدخلة."
+        val roles = listOf(
+            "مساعد القياس والملاءمة" to "قيّم القصّة والاتساع ونقاط الملاءمة. لا تخترع قياسات جسم؛ اطلب قياسات فعلية عند الحاجة.",
+            "مساعد القماش والبطانة" to "اقترح خامة وطبقات قماش وبطانة داخلية مدمجة ومحددة في الباترون، وتجنب مظهر الطبقة السميكة.",
+            "مساعد الحركة والتتبع" to "قيّم كيف ينبغي أن يتبع اللباس المشي والدوران والانحناء ورفع الذراعين، واذكر مخاطر الانزلاق أو الاهتزاز.",
+            "مساعد الاختبار والجودة" to "ضع اختبارات عملية قصيرة لفحص شكل اللباس والثبات والأداء والخصوصية قبل إعلان النجاح."
+        )
+        return roles.map { (name, task) ->
+            val report = generate(
+                "أنت الآن تعمل بدور $name ضمن فريق تجربة الملابس في VIP X. $task " +
+                    "حلل هذا التصميم فقط: $context. أجب بإيجاز وبالعربية، وافصل ما هو معروف عما يحتاج قياساً أو اختباراً."
+            )
+            name to report
+        }
+    }
+
     fun close() {
         synchronized(lock) {
             runCatching { conversation?.close() }
