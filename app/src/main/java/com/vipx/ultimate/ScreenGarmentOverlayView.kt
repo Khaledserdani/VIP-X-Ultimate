@@ -10,16 +10,19 @@ import android.view.View
 /** Transparent, non-touchable garment-only overlay drawn above the user's current app. */
 internal class ScreenGarmentOverlayView(context: Context) : View(context) {
     private var points: FloatArray? = null
+    private var contourPoints: FloatArray? = null
     private var garmentColor = Color.WHITE
     private var garmentStyle = SheerGarmentStyle.CHIFFON_OVERLAY
 
     fun clear() {
         points = null
+        contourPoints = null
         postInvalidateOnAnimation()
     }
 
-    fun update(vertices: FloatArray, colorHex: String, style: SheerGarmentStyle) {
+    fun update(vertices: FloatArray, colorHex: String, style: SheerGarmentStyle, contour: FloatArray? = null) {
         points = vertices.copyOf()
+        contourPoints = contour?.takeIf { it.size >= 24 }?.copyOf()
         garmentColor = runCatching { Color.parseColor(colorHex) }.getOrDefault(Color.WHITE)
         garmentStyle = style
         postInvalidateOnAnimation()
@@ -40,9 +43,18 @@ internal class ScreenGarmentOverlayView(context: Context) : View(context) {
             strokeJoin = Paint.Join.ROUND
             strokeCap = Paint.Cap.ROUND
         }
+        val denseContour = contourPoints
         val torso = Path().apply {
-            moveTo(x(0), y(0)); lineTo(x(1), y(1)); lineTo(x(7), y(7))
-            lineTo(x(9), y(9)); lineTo(x(8), y(8)); lineTo(x(6), y(6)); close()
+            if (denseContour != null && denseContour.size >= 24) {
+                moveTo(denseContour[0].coerceIn(0f, 1f) * w, denseContour[1].coerceIn(0f, 1f) * h)
+                for (i in 2 until denseContour.size step 2) {
+                    lineTo(denseContour[i].coerceIn(0f, 1f) * w, denseContour[i + 1].coerceIn(0f, 1f) * h)
+                }
+                close()
+            } else {
+                moveTo(x(0), y(0)); lineTo(x(1), y(1)); lineTo(x(7), y(7))
+                lineTo(x(9), y(9)); lineTo(x(8), y(8)); lineTo(x(6), y(6)); close()
+            }
         }
         val bodyFill = fabric(226)
         val seam = Paint(Paint.ANTI_ALIAS_FLAG).apply {
