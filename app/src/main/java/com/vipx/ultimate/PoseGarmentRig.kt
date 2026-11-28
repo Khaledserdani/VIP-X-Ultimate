@@ -19,7 +19,9 @@ internal data class GarmentOverlayMesh(
     val vertices: List<GarmentOverlayVertex>,
     val bodyAnchorIndices: List<Int>,
     val valid: Boolean,
-    val reason: String
+    val reason: String,
+    /** Dense torso boundary from MediaPipe's person-segmentation mask, when available. */
+    val torsoContour: List<GarmentOverlayVertex> = emptyList()
 )
 
 internal object PoseGarmentRig {
@@ -90,13 +92,61 @@ internal object PoseGarmentRig {
             GarmentOverlayVertex(hipMidX, hipMidY)
         )
         val sleeves = (if (leftArm.second) 1 else 0) + (if (rightArm.second) 1 else 0)
+        val contour = buildSegmentationTorsoContour(frame.silhouette, shoulderMidX, shoulderMidY, hipMidX, hipMidY, shoulderWidth, hipWidth)
         return GarmentOverlayMesh(
             vertices = vertices,
             bodyAnchorIndices = listOf(0, 1, 2, 3, 4, 5, 8, 9),
             valid = true,
-            reason = if (sleeves == 2) "قالب الجذع والذراعين جاهز"
-                else "قالب الجذع جاهز؛ الأكمام تنتظر وضوح الذراع"
+            reason = if (contour.size >= 24) "حدود الجسم الدقيقة مستخرجة من قناع الفصل؛ الجذع والذراعان جاهزان"
+                else if (sleeves == 2) "قالب الجذع والذراعين جاهز؛ قناع الحدود الدقيقة غير متاح"
+                else "قالب الجذع جاهز؛ الأكمام تنتظر وضوح الذراع",
+            torsoContour = contour
         )
+    }
+
+
+    /**
+     * Builds a dense torso boundary from the person-segmentation mask.
+     * Pose landmarks constrain the search corridor so nearby objects and
+     * extended arms are not mistaken for the torso.
+     */
+    private fun buildSegmentationTorsoContour(
+        silhouette: PersonSilhouette?,
+        shoulderCenterX: Float,
+        shoulderY: Float,
+        hipCenterX: Float,
+        hipY: Float,
+        shoulderWidth: Float,
+        hipWidth: Float
+    ): List<GarmentOverlayVertex> {
+        if (silhouette?.valid != true || silhouette.rowLeftEdges.size < 24 ||
+            silhouette.rowRightEdges.size != silhouette.rowLeftEdges.size) return emptyList()
+        val top = shoulderY.coerceIn(0f, 1f)
+        val bottom = hipY.coerceIn(0f, 1f)
+        if (bottom - top < 0.04f) return emptyList()
+        val left = ArrayList<GarmentOverlayVertex>(24)
+        val right = ArrayList<GarmentOverlayVertex>(24)
+        val maskTop = silhouette.top.toFloat() / silhouette.maskHeight
+        val maskHeight = (silhouette.bottom - silhouette.top + 1).toFloat() / silhouette.maskHeight
+        if (maskHeight <= 0f) return emptyList()
+        val count = silhouette.rowLeftEdges.size
+        repeat(24) { index ->
+            val t = index / 23f
+            val y = top + (bottom - top) * t
+            val maskIndex = (((y - maskTop) / maskHeight) * (count - 1)).toInt().coerceIn(0, count - 1)
+            val maskLeft = silhouette.rowLeftEdges[maskIndex]
+            val maskRight = silhouette.rowRightEdges[maskIndex]
+            if (!maskLeft.isFinite() || !maskRight.isFinite() || maskRight <= maskLeft) return@repeat
+            val center = shoulderCenterX + (hipCenterX - shoulderCenterX) * t
+            val halfWidth = (shoulderWidth * (1f - t) + hipWidth * t) * 0.58f
+            val contourLeft = maxOf(maskLeft, center - halfWidth).coerceIn(0f, 1f)
+            val contourRight = minOf(maskRight, center + halfWidth).coerceIn(0f, 1f)
+            if (contourRight - contourLeft < 0.015f) return@repeat
+            left += GarmentOverlayVertex(contourLeft, y)
+            right += GarmentOverlayVertex(contourRight, y)
+        }
+        if (left.size < 12 || right.size != left.size) return emptyList()
+        return left + right.asReversed()
     }
 
     private fun validPoint(point: BodyLandmark, threshold: Float): Boolean =
