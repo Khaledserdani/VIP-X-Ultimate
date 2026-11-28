@@ -22,23 +22,29 @@ internal class LiveFrameProcessor(
     private val gate = LatestFrameGate(100L)
     private val engine = HumanBodyTrackingEngine(context.applicationContext)
     private val lock = Any()
-    private var pending = false
+    private val pending = AtomicBoolean(false)
 
     fun submit(frame: Bitmap, timestampMs: Long) {
         if (closed.get() || !gate.shouldAnalyze(timestampMs)) return
+        // Reserve the single in-flight slot before copying. Busy frames are
+        // discarded without allocating a full bitmap that would be recycled
+        // immediately, reducing memory churn during live screen capture.
+        if (!pending.compareAndSet(false, true)) return
+
         val copy = try {
             frame.copy(Bitmap.Config.ARGB_8888, false)
         } catch (error: Throwable) {
+            pending.set(false)
             if (!closed.get()) onError(error)
             return
         }
 
         synchronized(lock) {
-            if (pending || closed.get()) {
-                copy.recycle()
+            if (closed.get()) {
+                if (!copy.isRecycled) copy.recycle()
+                pending.set(false)
                 return
             }
-            pending = true
             try {
                 executor.execute {
                     try {
@@ -50,11 +56,11 @@ internal class LiveFrameProcessor(
                         if (!closed.get()) onError(error)
                     } finally {
                         if (!copy.isRecycled) copy.recycle()
-                        synchronized(lock) { pending = false }
+                        pending.set(false)
                     }
                 }
             } catch (rejected: RejectedExecutionException) {
-                pending = false
+                pending.set(false)
                 if (!copy.isRecycled) copy.recycle()
                 if (!closed.get()) onError(rejected)
             }
