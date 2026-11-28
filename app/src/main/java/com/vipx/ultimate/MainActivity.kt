@@ -134,7 +134,8 @@ private fun VipBuilderScreen(){
     var selectedGarmentColorHex by remember { mutableStateOf("#FFFFFF") }
     var selectedGarmentStyle by remember { mutableStateOf(SheerGarmentStyle.CHIFFON_OVERLAY) }
     var garmentEnabled by remember { mutableStateOf(true) }
-    var adultModeEnabled by remember { mutableStateOf(tryOnPrefs.getBoolean("adult_mode_enabled", false)) }
+    var selectedAgeLevel by remember { mutableIntStateOf(tryOnPrefs.getInt("selected_age_level", if (tryOnPrefs.getBoolean("adult_mode_enabled", false)) 18 else 16)) }
+    var pendingAgeLevel by remember { mutableIntStateOf(18) }
     var coverageEnabled by remember { mutableStateOf(true) }
     var showAdultConfirmation by remember { mutableStateOf(false) }
     var selectedGarmentName by remember { mutableStateOf("اختر تصميماً من المجموعة") }
@@ -168,39 +169,39 @@ private fun VipBuilderScreen(){
                 Icon(Icons.Default.AutoAwesome, null, tint = Mint, modifier = Modifier.size(32.dp))
             }
 
+
             Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("وضع +18", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                            Text(if (adultModeEnabled) "مجموعة أزياء البالغين مفعّلة" else "مجموعة أزياء البالغين مغلقة", color = Soft, fontSize = 11.sp)
+                    Text("مستويات معرض الأزياء", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(16, 18, 21).forEach { level ->
+                            Button(onClick = {
+                                if (level == 16) {
+                                    selectedAgeLevel = 16
+                                    tryOnPrefs.edit().putInt("selected_age_level", 16).putBoolean("adult_mode_enabled", false).apply()
+                                } else if (selectedAgeLevel != level) {
+                                    pendingAgeLevel = level
+                                    showAdultConfirmation = true
+                                }
+                            }) { Text("+$level") }
                         }
-                        Button(onClick = {
-                            if (adultModeEnabled) {
-                                adultModeEnabled = false
-                                tryOnPrefs.edit().putBoolean("adult_mode_enabled", false).apply()
-                            } else showAdultConfirmation = true
-                        }) { Text(if (adultModeEnabled) "إيقاف +18" else "تفعيل +18") }
                     }
-                    Text(
-                        "التصاميم تعتمد قصّات وخامات مختلفة، والبطانة جزء من تصميم اللباس وليست طبقة خارجية ضخمة.",
-                        color = Soft, fontSize = 11.sp
-                    )
+                    Text("المستوى الحالي: +$selectedAgeLevel • لكل مستوى مجموعة تصاميم مناسبة، مع ثبات التغطية.", color = Soft, fontSize = 11.sp)
                 }
             }
 
             if (showAdultConfirmation) {
                 AlertDialog(
                     onDismissRequest = { showAdultConfirmation = false },
-                    title = { Text("تأكيد وضع +18") },
-                    text = { Text("أؤكد أن عمري 18 سنة أو أكثر، وأن تجربة الملابس ستكون على نفسي أو على شخص بالغ موافق.") },
+                    title = { Text("تأكيد مجموعة البالغين +$pendingAgeLevel") },
+                    text = { Text("أؤكد أن عمري $pendingAgeLevel سنة أو أكثر، وأن تجربة الملابس ستكون على نفسي أو على شخص بالغ موافق.") },
                     confirmButton = {
                         TextButton(onClick = {
-                            adultModeEnabled = true
+                            selectedAgeLevel = pendingAgeLevel
                             coverageEnabled = true
                             garmentEnabled = true
-                            tryOnPrefs.edit().putBoolean("adult_mode_enabled", true)
-                                .putBoolean("coverage_enabled", true).apply()
+                            tryOnPrefs.edit().putInt("selected_age_level", pendingAgeLevel)
+                                .putBoolean("adult_mode_enabled", true).putBoolean("coverage_enabled", true).apply()
                             showAdultConfirmation = false
                         }) { Text("تأكيد التفعيل") }
                     },
@@ -210,7 +211,7 @@ private fun VipBuilderScreen(){
                 )
             }
 
-            SheerGarmentPicker(adultModeEnabled = adultModeEnabled, onConfirm = { garmentName, colorName, colorHex, style ->
+            SheerGarmentPicker(ageLevel = selectedAgeLevel, onConfirm = { garmentName, colorName, colorHex, style ->
                 selectedGarmentName = garmentName
                 selectedGarmentColorHex = colorHex
                 selectedGarmentStyle = style
@@ -253,11 +254,11 @@ private fun VipBuilderScreen(){
 
 @Composable
 private fun SheerGarmentPicker(
-    adultModeEnabled: Boolean,
+    ageLevel: Int,
     onConfirm: (String, String, String, SheerGarmentStyle) -> Unit
 ) {
-    val presets = if (adultModeEnabled) SheerGarmentCatalog.adultPresets else SheerGarmentCatalog.presets
-    var selectedId by remember(adultModeEnabled) { mutableStateOf(presets.first().id) }
+    val presets = when (ageLevel) { 16 -> SheerGarmentCatalog.presets; 18 -> SheerGarmentCatalog.adultPresets; else -> SheerGarmentCatalog.age21Presets }
+    var selectedId by remember(ageLevel) { mutableStateOf(presets.first().id) }
     var selectedColor by remember { mutableStateOf(ModernGarmentColor.WHITE) }
     val selected = presets.firstOrNull { it.id == selectedId } ?: presets.first()
     val colors = ModernGarmentColor.values().toList()
@@ -266,13 +267,11 @@ private fun SheerGarmentPicker(
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
         Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
-                if (adultModeEnabled) "مجموعة أزياء +18 للبالغين"
-                else "معرض الألبسة العادية",
+                when (ageLevel) { 16 -> "مجموعة الأزياء +16"; 18 -> "مجموعة الأزياء +18"; else -> "مجموعة الأزياء +21" },
                 color = Mint, fontWeight = FontWeight.Bold, fontSize = 17.sp
             )
             Text(
-                if (adultModeEnabled) "ثلاثة تصاميم للبالغين ببطانة معتمة؛ اختيار التصميم يغيّر لون وخامة المعاينة الحية."
-                else "اختر التصميم واللون ثم اعتمد الاختيار للمعاينة.",
+                if (ageLevel == 16) "تصاميم مناسبة للفئة +16، مع تغطية كاملة للمناطق الحساسة." else "تصاميم للبالغين بخامات وقصّات متنوعة وبطانة ساترة مدمجة.",
                 color = Soft, fontSize = 11.sp
             )
             LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
