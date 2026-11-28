@@ -242,7 +242,9 @@ internal object PoseGarmentRig {
             silhouette.rowRightEdges.size != silhouette.rowLeftEdges.size) return emptyList()
         val top = shoulderY.coerceIn(0f, 1f)
         val bottom = hipY.coerceIn(0f, 1f)
-        if (bottom - top < 0.04f) return emptyList()
+        // Keep the shoulder-to-hip direction even when the person is
+        // upside down; mask sampling itself follows screen rows in either direction.
+        if (kotlin.math.abs(bottom - top) < 0.04f) return emptyList()
         val left = ArrayList<GarmentOverlayVertex>(48)
         val right = ArrayList<GarmentOverlayVertex>(24)
         val maskTop = silhouette.top.toFloat() / silhouette.maskHeight
