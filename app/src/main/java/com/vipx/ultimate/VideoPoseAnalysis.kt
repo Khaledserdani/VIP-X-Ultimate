@@ -332,7 +332,7 @@ internal object VideoPoseAnalyzer {
 }
 
 @Composable
-internal fun VideoPoseAnalysisPanel(selectedColorHex: String, selectedStyle: SheerGarmentStyle) {
+internal fun VideoPoseAnalysisPanel(selectedColorHex: String, selectedStyle: SheerGarmentStyle, garmentEnabled: Boolean) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -412,7 +412,7 @@ internal fun VideoPoseAnalysisPanel(selectedColorHex: String, selectedStyle: She
                 Text("أقصى ثني للمرفق الأيسر/الأيمن: ${result.maxLeftElbowFlexionDegrees.toInt()}° / ${result.maxRightElbowFlexionDegrees.toInt()}°", color = Color.White)
                 result.maxForwardBackBendDegrees?.let { Text("مؤشر انحناء أمامي/خلفي تقريبي: ${it.toInt()}°", color = Color.White) }
                 Text("الفاصل بين اللقطات: ${result.samplingIntervalMs} مللي ثانية", color = Color.White)
-                if (result.previewFrames.isNotEmpty()) {
+                if (garmentEnabled && result.previewFrames.isNotEmpty()) {
                     Text("لقطات متتابعة للّباس فوق إطارات مختلفة من الفيديو", color = Color(0xFF43E0C6))
                     Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
                         result.previewFrames.forEachIndexed { index, preview ->
@@ -428,6 +428,7 @@ internal fun VideoPoseAnalysisPanel(selectedColorHex: String, selectedStyle: She
                         }
                     }
                 }
+                if (!garmentEnabled) Text("تحليل الفيديو يعمل؛ شغّل زر تركيب الملابس لإظهار طبقة اللباس في اللقطات.", color = Color(0xFFA8B9CA))
                 Text(
                     "تحليل القناع يقارن حدود الجسم الظاهرة في الصورة على شرائح نسبية؛ قد تتأثر النتائج بالملابس والاحتجاب والمنظور ولا تمثل محيطات حقيقية بالسنتيمتر. زوايا المفاصل مؤشرات وضعية وليست قياسات طبية. اللقطات المعروضة عينات متباعدة من الفيديو وليست فيديو نهائياً متحركاً؛ لا تزال المحاكاة بحاجة إلى ربط القماش بكل إطار وتصدير فيديو.",
                     color = Color(0xFFFFD18A)
