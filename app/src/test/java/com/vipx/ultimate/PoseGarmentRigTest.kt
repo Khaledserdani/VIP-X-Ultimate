@@ -74,6 +74,21 @@ class PoseGarmentRigTest {
         assertTrue(mesh.vertices[11].y < mesh.vertices[8].y)
     }
 
+    @Test fun waistAndChestFollowIndependentTorsoSides() {
+        val original = frame()
+        val points = original.imageLandmarks.toMutableList()
+        points[11] = points[11].copy(x = 0.38f, y = 0.18f)
+        points[12] = points[12].copy(x = 0.62f, y = 0.22f)
+        points[23] = points[23].copy(x = 0.43f, y = 0.64f)
+        points[24] = points[24].copy(x = 0.60f, y = 0.72f)
+        val mesh = PoseGarmentRig.build(original.copy(imageLandmarks = points))
+        assertTrue(mesh.valid)
+        // Waist (6,7) and chest (11,12) must inherit the slanted side lines.
+        assertTrue(kotlin.math.abs(mesh.vertices[6].y - mesh.vertices[7].y) > 0.01f)
+        assertTrue(kotlin.math.abs(mesh.vertices[11].y - mesh.vertices[12].y) > 0.005f)
+        assertEquals(13, mesh.vertices.size)
+    }
+
     @Test fun rejectsLowConfidenceBodyAnchors() {
         val original = frame()
         val points = original.imageLandmarks.toMutableList()
