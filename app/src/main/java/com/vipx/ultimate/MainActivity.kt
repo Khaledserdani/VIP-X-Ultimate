@@ -147,7 +147,7 @@ private fun VipBuilderScreen(loadApps:()->List<InstalledApp>){
     var modelInitializationAttempted by remember { mutableStateOf(false) }
     var modelStatus by remember { mutableStateOf("") }
     var selectedGarmentColorHex by remember { mutableStateOf("#FFFFFF") }
-    var selectedGarmentStyle by remember { mutableStateOf(SheerGarmentStyle.CHIFFON_OVERLAY) }
+    var selectedGarmentStyle by remember { mutableStateOf(SheerGarmentStyle.OPAQUE_SWIMWEAR) }
     var garmentEnabled by remember { mutableStateOf(false) }
 
     fun startLocalModelSetup() {
@@ -269,11 +269,14 @@ private fun VipBuilderScreen(loadApps:()->List<InstalledApp>){
             VideoPoseAnalysisPanel(selectedGarmentColorHex, selectedGarmentStyle, garmentEnabled)
             ScreenContentAnalysisPanel(selectedGarmentColorHex, selectedGarmentStyle, garmentEnabled)
             LiveCameraPanel(garmentEnabled, selectedGarmentColorHex, selectedGarmentStyle)
-            SheerGarmentPicker(onConfirm = { garmentName, colorName, colorHex, style ->
-                selectedGarmentColorHex = colorHex
-                selectedGarmentStyle = style
-                status = "تم اعتماد $garmentName باللون $colorName كإعداد اختياري للمعاينة"
-            })
+            OpaqueSwimwearPicker(
+                selectedColorHex = selectedGarmentColorHex,
+                onSelect = { preset ->
+                    selectedGarmentColorHex = preset.color.hex
+                    selectedGarmentStyle = preset.renderStyle
+                    status = "تم اختيار ${preset.nameArabic} • تغطية معتمة بالكامل"
+                }
+            )
             Card(colors=CardDefaults.cardColors(containerColor=Panel),shape=RoundedCornerShape(18.dp)){
                 Column(Modifier.fillMaxWidth().padding(13.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                     Text("1 • اختر التطبيق المثبّت",color=Color.White,fontWeight=FontWeight.Bold)
