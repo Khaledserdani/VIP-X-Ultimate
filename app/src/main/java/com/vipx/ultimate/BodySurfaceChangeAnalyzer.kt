@@ -49,6 +49,8 @@ internal data class PersonSilhouette(
                 leftEdges.add(if(rowRight>=rowLeft) rowLeft.toFloat()/width else Float.NaN)
                 rightEdges.add(if(rowRight>=rowLeft) rowRight.toFloat()/width else Float.NaN)
             }
+            stabilizeEdges(leftEdges)
+            stabilizeEdges(rightEdges)
             for (band in 0 until 32) {
                 val y=(top + ((band+0.5f)/32f*boxHeight).toInt()).coerceIn(top,bottom)
                 var rowLeft=width; var rowRight=-1
@@ -62,6 +64,35 @@ internal data class PersonSilhouette(
             return PersonSilhouette(width,height,left,top,right,bottom,
                 foreground.toFloat()/(width*height),bands,rows,leftEdges,rightEdges).takeIf { it.valid }
         }
+
+        /**
+         * Suppress single-row segmentation spikes and bridge only short mask
+         * dropouts. Longer gaps stay missing so the garment rig can reject them
+         * instead of fabricating a body edge across an occlusion.
+         */
+        private fun stabilizeEdges(edges: MutableList<Float>) {
+            val raw = edges.toList()
+            for (i in edges.indices) {
+                if (raw[i].isFinite()) continue
+                var before = i - 1
+                while (before >= 0 && !raw[before].isFinite() && i - before <= 4) before--
+                var after = i + 1
+                while (after < raw.size && !raw[after].isFinite() && after - i <= 4) after++
+                if (before >= 0 && after < raw.size &&
+                    i - before <= 3 && after - i <= 3) {
+                    val t = (i - before).toFloat() / (after - before).toFloat()
+                    edges[i] = raw[before] + (raw[after] - raw[before]) * t
+                }
+            }
+            val filled = edges.toList()
+            for (i in edges.indices) {
+                if (!filled[i].isFinite()) continue
+                val neighborhood = (maxOf(0, i - 2)..minOf(edges.lastIndex, i + 2))
+                    .map { filled[it] }.filter { it.isFinite() }.sorted()
+                if (neighborhood.isNotEmpty()) edges[i] = neighborhood[neighborhood.size / 2]
+            }
+        }
+
     }
 }
 
