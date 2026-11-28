@@ -113,6 +113,7 @@ internal fun LiveGarmentPreview(
             SheerGarmentStyle.TULLE_LAYERED -> .26f
             SheerGarmentStyle.CHIFFON_OVERLAY -> .16f
             SheerGarmentStyle.ORGANZA_LAYER -> .20f
+            SheerGarmentStyle.OPAQUE_SWIMWEAR -> 0f
         }
         clipPath(torso) {
             when (style) {
