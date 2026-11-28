@@ -1,0 +1,104 @@
+package com.vipx.ultimate
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.view.View
+
+/** Transparent, non-touchable garment-only overlay drawn above the user's current app. */
+internal class ScreenGarmentOverlayView(context: Context) : View(context) {
+    private var points: FloatArray? = null
+    private var garmentColor = Color.WHITE
+    private var garmentStyle = SheerGarmentStyle.CHIFFON_OVERLAY
+
+    fun update(vertices: FloatArray, colorHex: String, style: SheerGarmentStyle) {
+        points = vertices.copyOf()
+        garmentColor = runCatching { Color.parseColor(colorHex) }.getOrDefault(Color.WHITE)
+        garmentStyle = style
+        postInvalidateOnAnimation()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val v = points ?: return
+        if (v.size < 22 || width == 0 || height == 0) return
+        val w = width.toFloat()
+        val h = height.toFloat()
+        fun x(i: Int) = v[i * 2].coerceIn(0f, 1f) * w
+        fun y(i: Int) = v[i * 2 + 1].coerceIn(0f, 1f) * h
+        fun fabric(alpha: Int, stroke: Boolean = false) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(alpha, Color.red(garmentColor), Color.green(garmentColor), Color.blue(garmentColor))
+            style = if (stroke) Paint.Style.STROKE else Paint.Style.FILL
+            strokeWidth = (w / 420f).coerceAtLeast(1.3f)
+            strokeJoin = Paint.Join.ROUND
+            strokeCap = Paint.Cap.ROUND
+        }
+        val torso = Path().apply {
+            moveTo(x(0), y(0)); lineTo(x(1), y(1)); lineTo(x(7), y(7))
+            lineTo(x(9), y(9)); lineTo(x(8), y(8)); lineTo(x(6), y(6)); close()
+        }
+        val bodyFill = fabric(226)
+        val seam = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(210, 255, 255, 255)
+            style = Paint.Style.STROKE
+            strokeWidth = (w / 460f).coerceAtLeast(1.2f)
+        }
+        canvas.drawPath(torso, bodyFill)
+        canvas.drawPath(torso, seam)
+        fun sleeve(a: Int, b: Int, c: Int) {
+            val sx=x(a); val sy=y(a); val ex=x(b); val ey=y(b); val wx=x(c); val wy=y(c)
+            val dx=wx-sx; val dy=wy-sy
+            val length=kotlin.math.hypot(dx.toDouble(),dy.toDouble()).toFloat().coerceAtLeast(1f)
+            val nx=-dy/length*(w*.018f); val ny=dx/length*(w*.018f)
+            val arm=Path().apply {
+                moveTo(sx+nx,sy+ny); lineTo(ex+nx*.8f,ey+ny*.8f)
+                lineTo(wx+nx*.5f,wy+ny*.5f); lineTo(wx-nx*.5f,wy-ny*.5f)
+                lineTo(ex-nx*.8f,ey-ny*.8f); lineTo(sx-nx,sy-ny); close()
+            }
+            canvas.drawPath(arm,bodyFill); canvas.drawPath(arm,seam)
+        }
+        sleeve(0,2,4); sleeve(1,3,5)
+        val texture = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(if (garmentStyle == SheerGarmentStyle.LACE_OVERLAY) 135 else 78, 255, 255, 255)
+            style = Paint.Style.STROKE
+            strokeWidth = (w / 950f).coerceAtLeast(.8f)
+        }
+        val save = canvas.save()
+        canvas.clipPath(torso)
+        when (garmentStyle) {
+            SheerGarmentStyle.LACE_OVERLAY -> {
+                for (row in 0..13) for (col in 0..11) {
+                    val px=x(0)+(x(1)-x(0))*col/12f
+                    val py=y(0)+(y(8)-y(0))*row/14f
+                    canvas.drawCircle(px,py,(w/520f).coerceAtLeast(1f),texture)
+                    if (col < 11 && row < 13) {
+                        canvas.drawLine(px,py,px+(x(1)-x(0))/12f,py+(y(8)-y(0))/14f,texture)
+                        canvas.drawLine(px+(x(1)-x(0))/12f,py,px,py+(y(8)-y(0))/14f,texture)
+                    }
+                }
+            }
+            SheerGarmentStyle.MESH_PANEL, SheerGarmentStyle.TULLE_LAYERED -> {
+                val step=(w/24f).coerceAtLeast(3f)
+                var offset=-w
+                while(offset<w*2f) {
+                    canvas.drawLine(x(0)+offset,y(0),x(0)+offset+w,y(8),texture)
+                    canvas.drawLine(x(0)+offset+w,y(0),x(0)+offset,y(8),texture)
+                    offset+=step
+                }
+            }
+            else -> {
+                for (fold in 1..7) {
+                    val t=fold/8f
+                    val path=Path().apply {
+                        moveTo(x(0)+(x(1)-x(0))*t,y(0))
+                        cubicTo(x(0)+w*.12f,y(0)+h*.12f,x(1)-w*.10f,y(7),x(8)+(x(9)-x(8))*t,y(8))
+                    }
+                    canvas.drawPath(path,texture)
+                }
+            }
+        }
+        canvas.restoreToCount(save)
+    }
+}
