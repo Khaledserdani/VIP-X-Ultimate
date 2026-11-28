@@ -26,11 +26,6 @@ import android.os.IBinder
 import android.os.SystemClock
 import android.util.DisplayMetrics
 import androidx.core.app.NotificationCompat
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
 
 /**
  * Consent-based, video-only screen analysis.
@@ -84,9 +79,6 @@ internal class ScreenCaptureAnalysisService : Service() {
     private var overlayColorHex = "#FFFFFF"
     private var overlayStyle = SheerGarmentStyle.CHIFFON_OVERLAY
     private val previewClothRuntime = Vipx3DClothRuntime(rows = 8, columns = 10)
-    private val localAiScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    @Volatile private var localAiTeamReport = ""
-    private var localAiTeamStarted = false
     private val previewMotionTracker = PoseMotionEventTracker()
 
     private val projectionCallback = object : MediaProjection.Callback() {
@@ -128,8 +120,6 @@ internal class ScreenCaptureAnalysisService : Service() {
 
     private fun startCapture(intent: Intent, startId: Int) {
         if (projection != null) return
-        localAiTeamReport = ""
-        localAiTeamStarted = false
         createNotificationChannel()
         val notification = buildNotification()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -185,27 +175,7 @@ internal class ScreenCaptureAnalysisService : Service() {
                         BodyAwareGarmentTeam.analyze(frame, rig3D, overlayStyle, motion)
                             .joinToString("\n") { (role, report) -> "$role: $report" }
                     } else ""
-                    // Run the four Qwen specialists once per screen-capture session,
-                    // after a reliable pose arrives. The deterministic on-device
-                    // body team remains available even when Qwen has not been downloaded.
-                    if (frame != null && rig3D != null && motion != null && !localAiTeamStarted) {
-                        localAiTeamStarted = true
-                        localAiScope.launch {
-                            localAiTeamReport = runCatching {
-                                if (!LocalLlmRuntime.isReady() && LocalLlmRuntime.isModelDownloaded(applicationContext)) {
-                                    LocalLlmRuntime.initialize(applicationContext)
-                                }
-                                if (LocalLlmRuntime.isReady()) {
-                                    LocalLlmRuntime.analyzeGarmentTeam(
-                                        "التصميم المختار", overlayColorHex, overlayStyle.name, bodyTeamReport
-                                    ).joinToString("\n") { (role, report) -> "$role: $report" }
-                                } else {
-                                    "الذكاء المحلي Qwen غير مفعّل: نزّل النموذج مرة واحدة من داخل VIP X لتشغيل المراجعة الذكية."
-                                }
-                            }.getOrElse { error -> "تعذر تشغيل فريق Qwen المحلي: ${error.message ?: "خطأ"}" }
-                        }
-                    }
-                    val freshVertices = mesh?.takeIf { it.valid }?.vertices
+undefined                    val freshVertices = mesh?.takeIf { it.valid }?.vertices
                         ?.flatMap { listOf(it.x, it.y) }?.toFloatArray()
                     val freshContour = mesh?.takeIf { it.valid }?.torsoContour
                         ?.takeIf { it.size >= 24 }?.flatMap { listOf(it.x, it.y) }?.toFloatArray()
@@ -255,7 +225,7 @@ internal class ScreenCaptureAnalysisService : Service() {
                         garmentContour = contour,
                         garmentLegs = if (vertices == null) emptyList() else lastGarmentLegs,
                         garmentRig3D = rig3D,
-                        bodyTeamReport = listOf(bodyTeamReport, localAiTeamReport).filter { it.isNotBlank() }.joinToString("\n")
+                        bodyTeamReport = bodyTeamReport
                     )
                 },
                 onError = { error ->
@@ -476,7 +446,6 @@ internal class ScreenCaptureAnalysisService : Service() {
 
     override fun onDestroy() {
         stopCapture("توقف تحليل الشاشة")
-        localAiScope.cancel()
         super.onDestroy()
     }
 
