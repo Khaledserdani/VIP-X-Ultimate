@@ -147,7 +147,8 @@ internal object BodyVolumeMeshBuilder3D {
     fun buildTorso(
         sections: List<TorsoCrossSection3D>,
         radialSegments: Int = 24,
-        garmentEaseMetres: Double = 0.0
+        garmentEaseMetres: Double = 0.0,
+        meshName: String? = null
     ): TriangleMesh3D? {
         if (sections.size < 2 || radialSegments < 8 ||
             !garmentEaseMetres.isFinite() || garmentEaseMetres < 0.0) return null
@@ -194,7 +195,7 @@ internal object BodyVolumeMeshBuilder3D {
             faces += intArrayOf(topCenter, lastStart + i, lastStart + next)
         }
         val mesh = TriangleMesh3D(vertices, faces,
-            if (garmentEaseMetres > 0.0) "garment-shell" else "torso",
+            meshName ?: if (garmentEaseMetres > 0.0) "garment-shell" else "torso",
             estimatedGeometry = true)
         return mesh.takeIf { it.validate().isEmpty() }
     }
