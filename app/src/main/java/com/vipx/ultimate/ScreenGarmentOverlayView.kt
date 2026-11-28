@@ -13,7 +13,7 @@ internal class ScreenGarmentOverlayView(context: Context) : View(context) {
     private var contourPoints: FloatArray? = null
     private var legContourPoints: List<FloatArray> = emptyList()
     private var garmentColor = Color.WHITE
-    private var garmentStyle = SheerGarmentStyle.CHIFFON_OVERLAY
+    private var garmentStyle = SheerGarmentStyle.OPAQUE_SWIMWEAR
 
     fun clear() {
         points = null
@@ -65,7 +65,7 @@ internal class ScreenGarmentOverlayView(context: Context) : View(context) {
                 lineTo(x(9), y(9)); lineTo(x(8), y(8)); lineTo(x(6), y(6)); close()
             }
         }
-        val bodyFill = fabric(226)
+        val bodyFill = fabric(if (garmentStyle == SheerGarmentStyle.OPAQUE_SWIMWEAR) 250 else 226)
         val seam = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.argb(210, 255, 255, 255)
             style = Paint.Style.STROKE
