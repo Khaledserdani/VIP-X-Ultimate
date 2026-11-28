@@ -61,17 +61,25 @@ internal class HumanBodyTrackingEngine(
         val dt = if (previousTimestampMs >= 0L) timestampMs - previousTimestampMs else Long.MAX_VALUE
         // Reset after a pause, timestamp discontinuity, or non-monotonic frame.
         val canSmooth = dt in 1L..250L
-        val silhouette = smoothSilhouette(rawSilhouette, previousSilhouette, 0.68f.takeIf { canSmooth } ?: 1f)
+        // Adapt smoothing to motion: retain stability while standing, but follow
+        // fast jumps, falls and limb swings with less lag.
+        val poseAlpha = if (canSmooth) {
+            PoseMotionSmoothing.alpha(screenPoints, previousImagePoints)
+        } else 1f
+        val silhouette = smoothSilhouette(rawSilhouette, previousSilhouette, poseAlpha)
         previousSilhouette = silhouette
         val smoothedImagePoints = smoothLandmarks(
             current = screenPoints,
             previous = previousImagePoints,
-            alpha = 0.68f.takeIf { canSmooth } ?: 1f
+            alpha = poseAlpha
         )
+        val worldAlpha = if (canSmooth) {
+            PoseMotionSmoothing.alpha(rawWorldPoints, previousWorldPoints)
+        } else 1f
         val worldPoints = smoothLandmarks(
             current = rawWorldPoints,
             previous = previousWorldPoints,
-            alpha = 0.68f.takeIf { canSmooth } ?: 1f
+            alpha = worldAlpha
         )
         previousImagePoints = smoothedImagePoints
         previousWorldPoints = worldPoints
