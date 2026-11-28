@@ -40,6 +40,8 @@ internal class ScreenCaptureAnalysisService : Service() {
     companion object {
         const val ACTION_START = "com.vipx.ultimate.action.START_SCREEN_ANALYSIS"
         const val ACTION_STOP = "com.vipx.ultimate.action.STOP_SCREEN_ANALYSIS"
+        const val ACTION_OVERLAY_ON = "com.vipx.ultimate.action.GARMENT_OVERLAY_ON"
+        const val ACTION_OVERLAY_OFF = "com.vipx.ultimate.action.GARMENT_OVERLAY_OFF"
         const val ACTION_STATUS = "com.vipx.ultimate.action.SCREEN_ANALYSIS_STATUS"
         const val EXTRA_RESULT_CODE = "result_code"
         const val EXTRA_RESULT_DATA = "result_data"
@@ -83,6 +85,16 @@ internal class ScreenCaptureAnalysisService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_START -> startCapture(intent, startId)
+            ACTION_OVERLAY_ON -> {
+                showGarmentOverlay = true
+                overlayColorHex = intent.getStringExtra(EXTRA_GARMENT_COLOR) ?: overlayColorHex
+                overlayStyle = runCatching { SheerGarmentStyle.valueOf(intent.getStringExtra(EXTRA_GARMENT_STYLE) ?: overlayStyle.name) }.getOrDefault(overlayStyle)
+                attachGarmentOverlay()
+            }
+            ACTION_OVERLAY_OFF -> {
+                showGarmentOverlay = false
+                detachGarmentOverlay()
+            }
             else -> {
                 stopSelf(startId)
                 return START_NOT_STICKY
