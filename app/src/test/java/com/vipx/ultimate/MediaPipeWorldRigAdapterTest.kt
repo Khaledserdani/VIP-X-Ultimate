@@ -36,6 +36,31 @@ class MediaPipeWorldRigAdapterTest {
         assertTrue(BodyVolumeMeshBuilder3D.buildRig(rig).isNotEmpty())
     }
 
+    @Test fun sceneBuilderCreatesBodyAndIndependentOuterGarmentMeshes() {
+        val points = MutableList(33) { i -> BodyLandmark(i, 0.5f, 0.5f, 0f, 0.9f) }
+        points[11] = BodyLandmark(11, 0.38f, 0.25f, -0.02f, 0.95f)
+        points[12] = BodyLandmark(12, 0.62f, 0.25f, 0.02f, 0.95f)
+        points[23] = BodyLandmark(23, 0.44f, 0.52f, -0.01f, 0.95f)
+        points[24] = BodyLandmark(24, 0.56f, 0.52f, 0.01f, 0.95f)
+        points[13] = BodyLandmark(13, 0.30f, 0.38f, -0.04f, 0.9f)
+        points[15] = BodyLandmark(15, 0.24f, 0.50f, -0.05f, 0.9f)
+        points[14] = BodyLandmark(14, 0.70f, 0.38f, 0.04f, 0.9f)
+        points[16] = BodyLandmark(16, 0.76f, 0.50f, 0.05f, 0.9f)
+        points[25] = BodyLandmark(25, 0.44f, 0.70f, -0.02f, 0.9f)
+        points[27] = BodyLandmark(27, 0.43f, 0.88f, -0.03f, 0.9f)
+        points[31] = BodyLandmark(31, 0.40f, 0.92f, -0.04f, 0.9f)
+        points[26] = BodyLandmark(26, 0.56f, 0.70f, 0.02f, 0.9f)
+        points[28] = BodyLandmark(28, 0.57f, 0.88f, 0.03f, 0.9f)
+        points[32] = BodyLandmark(32, 0.60f, 0.92f, 0.04f, 0.9f)
+        val frame = TrackedBodyFrame(2L, 640, 480, points, points, false)
+        val rig = MediaPipeWorldRigAdapter.from(frame)!!
+        val scene = Vipx3DSceneBuilder.build(rig)
+        assertTrue(scene.size >= rig.bones.size * 2)
+        assertTrue(scene.all { it.validate().isEmpty() })
+        assertTrue(scene.any { it.sourceBone == "torso" })
+        assertTrue(scene.any { it.sourceBone == "garment-shell" })
+    }
+
     @Test fun refusesFramesWithoutWorldLandmarksOrReliableCoreJoints() {
         val empty = TrackedBodyFrame(1L, 10, 10, emptyList(), emptyList(), false)
         assertNull(MediaPipeWorldRigAdapter.from(empty))
