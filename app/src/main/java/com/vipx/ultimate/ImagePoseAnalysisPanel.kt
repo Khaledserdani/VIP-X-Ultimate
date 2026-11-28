@@ -29,11 +29,12 @@ import kotlinx.coroutines.withContext
 private data class ImagePoseResult(
     val detected: Boolean,
     val segmentationAvailable: Boolean,
-    val preview: Bitmap?
+    val preview: Bitmap?,
+    val bodyTeamReport: String
 )
 
 @Composable
-internal fun ImagePoseAnalysisPanel(selectedColorHex: String, selectedStyle: SheerGarmentStyle, garmentEnabled: Boolean) {
+internal fun ImagePoseAnalysisPanel(selectedColorHex: String, selectedStyle: SheerGarmentStyle, garmentEnabled: Boolean, onBodyAnalysis: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -73,6 +74,12 @@ internal fun ImagePoseAnalysisPanel(selectedColorHex: String, selectedStyle: She
                         try {
                             tracker = HumanBodyTrackingEngine(context)
                             val frame = tracker.detect(bitmap, 0L)
+                            val rig = frame?.takeIf { it.hasReliablePose() }?.let { MediaPipeWorldRigAdapter.from(it) }
+                            val motion = BodyMotionState(BodyMotionEvent.UNKNOWN, 0.0, 0.0)
+                            val bodyTeamReport = if (frame != null && rig != null) {
+                                BodyAwareGarmentTeam.analyze(frame, rig, selectedStyle, motion)
+                                    .joinToString("\\n") { (role, report) -> "$role: $report" }
+                            } else ""
                             val mesh = frame?.takeIf { it.hasReliablePose() }?.let { PoseGarmentRig.build(it) }
                             val preview = if (mesh?.valid == true) {
                                 GarmentOverlayRenderer.render(bitmap, mesh, selectedColorHex, selectedStyle)
@@ -80,7 +87,8 @@ internal fun ImagePoseAnalysisPanel(selectedColorHex: String, selectedStyle: She
                             ImagePoseResult(
                                 detected = frame?.hasReliablePose() == true,
                                 segmentationAvailable = frame?.segmentationMaskAvailable == true,
-                                preview = preview
+                                preview = preview,
+                                bodyTeamReport = bodyTeamReport
                             )
                         } finally {
                             tracker?.close()
@@ -88,6 +96,7 @@ internal fun ImagePoseAnalysisPanel(selectedColorHex: String, selectedStyle: She
                         }
                     }
                     result = analyzed
+                    if (analyzed.bodyTeamReport.isNotBlank()) onBodyAnalysis(analyzed.bodyTeamReport)
                     status = if (analyzed.detected) "اكتمل تحليل الصورة ورُصد جسم بوضوح كافٍ"
                         else "لم يُرصد جسم بوضعية موثوقة؛ جرّب صورة أوضح يظهر فيها الجسم"
                 } catch (error: Exception) {
@@ -117,6 +126,7 @@ internal fun ImagePoseAnalysisPanel(selectedColorHex: String, selectedStyle: She
             Text(status, color = Color.White)
             result?.let { value ->
                 Text("خريطة فصل الجسم: ${if (value.segmentationAvailable) "متاحة" else "غير متاحة في هذه الصورة"}", color = Color.White)
+                if (value.bodyTeamReport.isNotBlank()) Text(value.bodyTeamReport, color = Color.White)
                 value.preview?.takeIf { garmentEnabled }?.let { preview ->
                     Text("معاينة القالب على الصورة", color = Color(0xFF43E0C6))
                     Image(
