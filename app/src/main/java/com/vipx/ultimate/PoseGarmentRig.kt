@@ -5,6 +5,9 @@ package com.vipx.ultimate
  * The torso is anchored only to shoulders and hips; face visibility and arm
  * visibility are not prerequisites. Sleeves are added only when that arm's
  * elbow and wrist are both reliable.
+ *
+ * This is a landmark envelope, not a pixel-accurate body contour. The measured
+ * body-surface model is a separate path and must not be fabricated from RGB pose.
  */
 internal data class GarmentOverlayVertex(
     val x: Float,
@@ -49,27 +52,13 @@ internal object PoseGarmentRig {
         val hipMidX = (leftHip.x + rightHip.x) / 2f
         val hipMidY = (leftHip.y + rightHip.y) / 2f
         val torsoHeight = hipMidY - shoulderMidY
-        val waistY = shoulderMidY + torsoHeight * 0.58f
-        val landmarkWaistHalfWidth = (shoulderWidth * 0.34f).coerceAtLeast(hipWidth * 0.48f)
-
-        val silhouette = frame.silhouette?.takeIf { it.valid }
-        val silhouetteWaistHalfWidth = silhouette?.let { mask ->
-            val row = mask.rowWidths[(0.58f * (mask.rowWidths.size - 1)).toInt()]
-            val maskBoxWidth = (mask.right - mask.left + 1).toFloat()
-            row * maskBoxWidth / mask.maskWidth.toFloat() * 0.5f
+        if (!torsoHeight.isFinite() || torsoHeight < 0.04f) {
+            return invalid("ارتفاع الجذع غير كافٍ")
         }
-        val waistHalfWidth = if (silhouetteWaistHalfWidth != null &&
-            silhouetteWaistHalfWidth.isFinite() && silhouetteWaistHalfWidth > 0f) {
-            landmarkWaistHalfWidth * 0.65f +
-                minOf(silhouetteWaistHalfWidth, landmarkWaistHalfWidth * 1.45f) * 0.35f
-        } else landmarkWaistHalfWidth
 
-        val hipHalfWidth = silhouette?.let { mask ->
-            val row = mask.rowWidths[(0.76f * (mask.rowWidths.size - 1)).toInt()]
-            row * (mask.right - mask.left + 1).toFloat() / mask.maskWidth.toFloat() * 0.5f
-        }?.takeIf { it.isFinite() && it > 0f }?.let {
-            hipWidth * 0.35f + minOf(it, hipWidth * 0.75f) * 0.65f
-        } ?: hipWidth * 0.5f
+        val waistY = shoulderMidY + torsoHeight * 0.58f
+        val waistHalfWidth = maxOf(shoulderWidth * 0.34f, hipWidth * 0.48f)
+        val hipHalfWidth = hipWidth * 0.5f
 
         fun point(index: Int, fallback: BodyLandmark): BodyLandmark =
             frame.imageLandmarks.getOrNull(index) ?: fallback
