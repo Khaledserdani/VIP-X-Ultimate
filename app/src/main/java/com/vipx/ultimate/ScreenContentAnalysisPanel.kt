@@ -34,7 +34,7 @@ import androidx.core.content.ContextCompat
  * This panel never attempts to start capture invisibly or reuse an old grant.
  */
 @Composable
-internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selectedGarmentStyle: SheerGarmentStyle) {
+internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selectedGarmentStyle: SheerGarmentStyle, garmentEnabled: Boolean) {
     val context = LocalContext.current
     val activity = context as? ComponentActivity
     var running by remember { mutableStateOf(false) }
@@ -123,11 +123,13 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
                 Text("إيقاف تحليل الشاشة فوراً")
             }
             Text(status, color = Color.White)
-            if (detected) {
-                Text("تم رصد جسم في الإطار الحالي", color = Color(0xFF43E0C6))
+            if (detected && garmentEnabled) {
+                Text("تم تتبع الجسم • القالب يبقى ثابتاً عند تعذر تحديث نقاط الجسم", color = Color(0xFF43E0C6))
                 Text("معاينة الملابس الافتراضية المتحركة", color = Color.White)
                 LiveGarmentPreview(garmentVertices, selectedGarmentColorHex, selectedGarmentStyle)
                 Text("طبقة مبطنة وغير كاشفة • المعاينة داخل VIP X", color = Color(0xFFA8B9CA))
+            } else if (detected) {
+                Text("تم تتبع منطقة الجسم. تركيب الملابس متوقف من الزر الرئيسي.", color = Color(0xFFA8B9CA))
             }
         }
     }
