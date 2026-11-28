@@ -20,7 +20,8 @@ internal class Vipx3DOverlaySurface(context: Context) : GLSurfaceView(context) {
         visibility = View.INVISIBLE
     }
 
-    fun showScene(meshes: List<TriangleMesh3D>) {
+    fun showScene(meshes: List<TriangleMesh3D>, colorHex: String, style: SheerGarmentStyle) {
+        sceneRenderer.setAppearance(colorHex, style)
         sceneRenderer.submitScene(meshes)
         visibility = if (meshes.isEmpty()) View.INVISIBLE else View.VISIBLE
         requestRender()
@@ -59,13 +60,13 @@ internal class HybridGarmentOverlayView(context: Context) : FrameLayout(context)
         legacy.update(vertices, colorHex, style, contour, legs)
     }
 
-    fun update3D(rig: ArticulatedRig3D) {
+    fun update3D(rig: ArticulatedRig3D, colorHex: String, style: SheerGarmentStyle) {
         val scene = runCatching { Vipx3DSceneBuilder.build(rig) }.getOrNull()
         val clothMeshes = runCatching { clothRuntime.update(rig) }.getOrDefault(emptyList())
         val garmentMeshes = scene?.garmentMeshes.orEmpty() + clothMeshes
         if (garmentMeshes.isNotEmpty()) {
             legacy.visibility = View.INVISIBLE
-            threeD.showScene(garmentMeshes)
+            threeD.showScene(garmentMeshes, colorHex, style)
         } else {
             threeD.clearScene()
         }
