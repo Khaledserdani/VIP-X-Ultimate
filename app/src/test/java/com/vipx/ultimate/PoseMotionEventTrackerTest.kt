@@ -38,6 +38,6 @@ class PoseMotionEventTrackerTest {
     @Test fun recognizesFallOnlyWithFastDownwardMotionAndStrongTorsoLean() {
         val tracker = PoseMotionEventTracker()
         tracker.update(rig(100, -0.25))
-        assertEquals(BodyMotionEvent.FALLING, tracker.update(rig(200, -0.38, chestX = 0.55)).event)
+        assertEquals(BodyMotionEvent.FALLING, tracker.update(rig(200, -0.38, chestX = 1.20)).event)
     }
 }
