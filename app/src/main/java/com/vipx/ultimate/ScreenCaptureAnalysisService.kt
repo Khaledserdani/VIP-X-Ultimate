@@ -58,6 +58,7 @@ internal class ScreenCaptureAnalysisService : Service() {
         const val EXTRA_BODY_TEAM_REPORT = "body_team_report"
         const val EXTRA_3D_LINING_TRIANGLES = "3d_lining_triangles"
         const val EXTRA_3D_OUTER_TRIANGLES = "3d_outer_triangles"
+        const val EXTRA_3D_OCCLUDER_TRIANGLES = "3d_occluder_triangles"
         private const val LIVE_TRYON_PREFS = "vipx_live_tryon_state"
         private const val PREF_CAPTURE_ACTIVE = "screen_capture_active"
         private const val PREF_OVERLAY_ENABLED = "garment_overlay_enabled"
@@ -353,8 +354,10 @@ internal class ScreenCaptureAnalysisService : Service() {
             val previewMeshes = if (garmentRig3D != null) {
                 runCatching {
                     val motion = previewMotionTracker.update(garmentRig3D)
-                    Vipx3DSceneBuilder.build(garmentRig3D).garmentMeshes +
-                        previewClothRuntime.update(garmentRig3D, motion.event)
+                    Vipx3DSceneBuilder.build(garmentRig3D).let { scene ->
+                        scene.bodyCollisionMeshes.map { it.copy(sourceBone = "occluder-" + it.sourceBone) } +
+                            scene.garmentMeshes
+                    } + previewClothRuntime.update(garmentRig3D, motion.event)
                 }.getOrDefault(emptyList())
             } else {
                 previewClothRuntime.reset()
@@ -375,6 +378,7 @@ internal class ScreenCaptureAnalysisService : Service() {
                 .putExtra(EXTRA_3D_TRIANGLES, packedPreview?.triangles)
                 .putExtra(EXTRA_3D_LINING_TRIANGLES, packedPreview?.liningTriangles)
                 .putExtra(EXTRA_3D_OUTER_TRIANGLES, packedPreview?.outerTriangles)
+                .putExtra(EXTRA_3D_OCCLUDER_TRIANGLES, packedPreview?.occluderTriangles)
                 .putExtra(EXTRA_BODY_TEAM_REPORT, bodyTeamReport)
         )
     }
