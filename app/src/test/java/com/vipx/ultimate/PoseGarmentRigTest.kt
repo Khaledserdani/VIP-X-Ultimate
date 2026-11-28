@@ -94,7 +94,7 @@ class PoseGarmentRigTest {
         // Waist (6,7) and chest (11,12) must inherit the slanted side lines.
         assertTrue(kotlin.math.abs(mesh.vertices[6].y - mesh.vertices[7].y) > 0.01f)
         assertTrue(kotlin.math.abs(mesh.vertices[11].y - mesh.vertices[12].y) > 0.005f)
-        assertEquals(13, mesh.vertices.size)
+        assertEquals(17, mesh.vertices.size)
     }
 
     @Test fun chestAbdomenAndSeatAnchorsFollowTorsoBendIndependently() {
