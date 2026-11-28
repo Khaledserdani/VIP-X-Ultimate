@@ -142,7 +142,8 @@ private fun VipBuilderScreen(){
     var autoStartTryOnRequest by remember { mutableIntStateOf(0) }
     var selectedInputSource by remember { mutableStateOf("screen") }
     var modelStatus by remember { mutableStateOf("الذكاء المحلي: يتحقق من توفر النموذج على الهاتف") }
-    var aiAdvice by remember { mutableStateOf("اختر لباساً لبدء تحليل الخامة والقصّة محلياً عند توفر النموذج") }
+    var aiAdvice by remember { mutableStateOf("في انتظار أول إطار جسم لتحليل الملاءمة والحركة فعلياً") }
+    var llmAnalysisStartedForGarment by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         if (LocalLlmRuntime.isModelDownloaded(context)) {
@@ -247,16 +248,8 @@ private fun VipBuilderScreen(){
                 selectedGarmentStyle = style
                 garmentEnabled = true
                 autoStartTryOnRequest++
-                scope.launch {
-                    aiAdvice = if (LocalLlmRuntime.isReady()) {
-                        runCatching {
-                            LocalLlmRuntime.analyzeGarmentTeam(garmentName, colorName, style.name)
-                                .joinToString("\n\n") { (role, report) -> "$role: $report" }
-                        }.getOrElse { "تعذر تشغيل المساعدين المحليين: ${it.message ?: "خطأ"}" }
-                    } else {
-                        "النموذج المحلي غير جاهز؛ تم اختيار التصميم وستعمل معاينة التتبع دون التحليل اللغوي المحلي."
-                    }
-                }
+                llmAnalysisStartedForGarment = false
+                aiAdvice = "تم اعتماد التصميم؛ المساعدون ينتظرون بيانات الجسم الحية."
             })
 
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -272,7 +265,29 @@ private fun VipBuilderScreen(){
             if (selectedInputSource == "screen") {
                 ScreenContentAnalysisPanel(selectedGarmentColorHex, selectedGarmentStyle, garmentEnabled && coverageEnabled, autoStartTryOnRequest)
             } else {
-                LiveCameraPanel(garmentEnabled && coverageEnabled, selectedGarmentColorHex, selectedGarmentStyle, autoStartTryOnRequest)
+                LiveCameraPanel(
+                    garmentEnabled && coverageEnabled,
+                    selectedGarmentColorHex,
+                    selectedGarmentStyle,
+                    autoStartTryOnRequest,
+                    onBodyAnalysis = { liveReport ->
+                        aiAdvice = liveReport
+                        if (LocalLlmRuntime.isReady() && !llmAnalysisStartedForGarment) {
+                            llmAnalysisStartedForGarment = true
+                            scope.launch {
+                                val augmented = runCatching {
+                                    LocalLlmRuntime.analyzeGarmentTeam(
+                                        selectedGarmentName,
+                                        selectedGarmentColorHex,
+                                        selectedGarmentStyle.name,
+                                        liveReport
+                                    ).joinToString("\n\n") { (role, report) -> "$role: $report" }
+                                }.getOrNull()
+                                if (!augmented.isNullOrBlank()) aiAdvice = liveReport + "\n\nتحليل النموذج المحلي:\n" + augmented
+                            }
+                        }
+                    }
+                )
             }
 
             Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
