@@ -139,6 +139,7 @@ private fun VipBuilderScreen(){
     var coverageEnabled by remember { mutableStateOf(true) }
     var showAdultConfirmation by remember { mutableStateOf(false) }
     var selectedGarmentName by remember { mutableStateOf("اختر تصميماً من المجموعة") }
+    var autoStartTryOnRequest by remember { mutableIntStateOf(0) }
     var modelStatus by remember { mutableStateOf("الذكاء المحلي: يتحقق من توفر النموذج على الهاتف") }
     var aiAdvice by remember { mutableStateOf("اختر لباساً لبدء تحليل الخامة والقصّة محلياً عند توفر النموذج") }
 
@@ -216,6 +217,7 @@ private fun VipBuilderScreen(){
                 selectedGarmentColorHex = colorHex
                 selectedGarmentStyle = style
                 garmentEnabled = true
+                autoStartTryOnRequest++
                 scope.launch {
                     aiAdvice = if (LocalLlmRuntime.isReady()) {
                         runCatching {
@@ -238,7 +240,7 @@ private fun VipBuilderScreen(){
                 }
             }
 
-            ScreenContentAnalysisPanel(selectedGarmentColorHex, selectedGarmentStyle, garmentEnabled && coverageEnabled)
+            ScreenContentAnalysisPanel(selectedGarmentColorHex, selectedGarmentStyle, garmentEnabled && coverageEnabled, autoStartTryOnRequest)
 
             Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
