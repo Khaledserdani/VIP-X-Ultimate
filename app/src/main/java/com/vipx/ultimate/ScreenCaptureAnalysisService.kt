@@ -142,6 +142,8 @@ internal class ScreenCaptureAnalysisService : Service() {
 
             // Keep the last body-anchored mesh through temporary missed detections; face visibility is irrelevant.
             var lastGarmentVertices: FloatArray? = null
+            var lastGarmentObservedAtMs = 0L
+            val maxOverlayPredictionAgeMs = 350L
             // Reuse the exact same on-device pose engine as the live camera path.
             processor = LiveFrameProcessor(
                 context = applicationContext,
@@ -149,12 +151,19 @@ internal class ScreenCaptureAnalysisService : Service() {
                     val mesh = frame?.takeIf { it.hasReliablePose() }?.let { PoseGarmentRig.build(it) }
                     val freshVertices = mesh?.takeIf { it.valid }?.vertices
                         ?.flatMap { listOf(it.x, it.y) }?.toFloatArray()
-                    if (freshVertices != null) lastGarmentVertices = freshVertices
-                    val vertices = freshVertices ?: lastGarmentVertices
+                    if (freshVertices != null) {
+                        lastGarmentVertices = freshVertices
+                        lastGarmentObservedAtMs = SystemClock.elapsedRealtime()
+                    }
+                    val predictionAgeMs = SystemClock.elapsedRealtime() - lastGarmentObservedAtMs
+                    val vertices = freshVertices ?: lastGarmentVertices?.takeIf {
+                        lastGarmentObservedAtMs > 0L && predictionAgeMs in 0L..maxOverlayPredictionAgeMs
+                    }
+                    if (vertices == null) lastGarmentVertices = null
                     publish(
                         status = when {
                             freshVertices != null -> "تحليل البث يعمل • القالب مثبت على نقاط الجسم"
-                            vertices != null -> "لم تُحدّث نقاط الجسم في هذه اللقطة • القالب ثابت على آخر موضع موثوق"
+                            vertices != null -> "تعذر تحديث النقاط مؤقتاً • تثبيت قصير للقالب على آخر موضع موثوق"
                             else -> "تحليل البث يعمل • في انتظار ظهور منطقة جسم واضحة"
                         },
                         detected = vertices != null,
