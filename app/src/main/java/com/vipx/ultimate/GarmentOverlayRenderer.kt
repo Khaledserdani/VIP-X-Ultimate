@@ -58,7 +58,7 @@ internal object GarmentOverlayRenderer {
             val width = (sx * 0.025f).coerceAtLeast(7f)
             val dx = wrist.x - shoulder.x
             val dy = wrist.y - shoulder.y
-            val length = kotlin.math.hypot(dx, dy).coerceAtLeast(1f)
+            val length = kotlin.math.hypot(dx.toDouble(), dy.toDouble()).toFloat().coerceAtLeast(1f)
             val nx = -dy / length * width
             val ny = dx / length * width
             val path = Path().apply {
