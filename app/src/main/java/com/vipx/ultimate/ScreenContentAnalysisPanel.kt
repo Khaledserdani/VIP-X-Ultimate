@@ -125,7 +125,7 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
         ) {
             Text("تحليل الأجسام على الشاشة • بث مباشر", color = Color(0xFF43E0C6))
             Text(
-                "عند تفعيل الزر الرئيسي، تظهر طبقة الملابس فوق التطبيق المفتوح وتتبع الجسم دون الحاجة لظهور الوجه. يتطلب ذلك إذن الظهور فوق التطبيقات وموافقة مشاركة الشاشة من Android. الإطارات تعالج محلياً ولا تُحفظ أو تُرسل. التطبيقات التي تحمي الشاشة قد تمنع الالتقاط.",
+                "تظهر معاينة الملابس الافتراضية فوق التطبيق المفتوح وتتبع نقاط الجسم. يلزم إذن Android لمشاركة الشاشة، وإذن الظهور فوق التطبيقات، وتأكيد موافقة صاحب البث. المعالجة محلية ولا تُحفظ الإطارات أو تُرسل. قد تمنع التطبيقات المحمية الالتقاط.",
                 color = Color(0xFFA8B9CA)
             )
             if (garmentEnabled) {
@@ -160,7 +160,7 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
                     detected = false
                     garment3DVertices = null
                     garment3DTriangles = null
-                    status = "تم طلب إيقاف تحليل الشاشة"
+                    hostConsentConfirmed = false\n                    status = "تم طلب إيقاف تحليل الشاشة"
                 },
                 enabled = running,
                 modifier = Modifier.fillMaxWidth()
