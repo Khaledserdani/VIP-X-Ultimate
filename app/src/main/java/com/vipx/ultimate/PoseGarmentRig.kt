@@ -61,12 +61,14 @@ internal object PoseGarmentRig {
         // Follow the body's lean instead of keeping the waist on a vertical
         // line below the shoulders. Pelvis anchors retain their measured x/y,
         // so a turned or tilted pelvis is not flattened.
-        val waistY = shoulderMidY + torsoHeight * 0.58f
-        val waistCenterX = shoulderMidX + (hipMidX - shoulderMidX) * 0.58f
-        val waistHalfWidth = maxOf(shoulderWidth * 0.34f, hipWidth * 0.48f)
-        val chestY = shoulderMidY + torsoHeight * 0.28f
-        val chestCenterX = shoulderMidX + (hipMidX - shoulderMidX) * 0.28f
-        val chestHalfWidth = shoulderWidth * 0.36f
+        // Interpolate each side independently. This preserves torso lean,
+        // a slanted waistline and the visible pelvis rotation in 2D.
+        fun along(a: BodyLandmark, b: BodyLandmark, t: Float) =
+            GarmentOverlayVertex(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
+        val leftWaist = along(leftShoulder, leftHip, 0.58f)
+        val rightWaist = along(rightShoulder, rightHip, 0.58f)
+        val leftChest = along(leftShoulder, leftHip, 0.28f)
+        val rightChest = along(rightShoulder, rightHip, 0.28f)
 
         fun point(index: Int, fallback: BodyLandmark): BodyLandmark =
             frame.imageLandmarks.getOrNull(index) ?: fallback
@@ -91,17 +93,17 @@ internal object PoseGarmentRig {
             GarmentOverlayVertex(rightArm.first.x, rightArm.first.y, rightArm.second),
             GarmentOverlayVertex(leftArm.third.x, leftArm.third.y, leftArm.second),
             GarmentOverlayVertex(rightArm.third.x, rightArm.third.y, rightArm.second),
-            GarmentOverlayVertex(waistCenterX - waistHalfWidth, waistY),
-            GarmentOverlayVertex(waistCenterX + waistHalfWidth, waistY),
+            leftWaist,
+            rightWaist,
             // Preserve the actual left/right hip positions, including their
             // vertical offset when the pelvis turns or tilts.
             GarmentOverlayVertex(leftHip.x, leftHip.y, true),
             GarmentOverlayVertex(rightHip.x, rightHip.y, true),
             GarmentOverlayVertex(hipMidX, hipMidY),
-            // Chest garment anchors follow torso lean; they are fitting guides,
-            // not a claim of a measured 3D anatomical chest surface.
-            GarmentOverlayVertex(chestCenterX - chestHalfWidth, chestY),
-            GarmentOverlayVertex(chestCenterX + chestHalfWidth, chestY)
+            // Chest fitting anchors follow each side of the torso independently.
+            // These are 2D garment guides, not a measured 3D anatomical surface.
+            leftChest,
+            rightChest
         )
         val sleeves = (if (leftArm.second) 1 else 0) + (if (rightArm.second) 1 else 0)
         val contour = buildSegmentationTorsoContour(frame.silhouette, shoulderMidX, shoulderMidY, hipMidX, hipMidY, shoulderWidth, hipWidth)
