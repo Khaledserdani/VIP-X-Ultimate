@@ -40,8 +40,12 @@ internal class Vipx3DClothRuntime(
         val chestDepth = (shoulderHalfWidth * 0.34).coerceAtLeast(0.035)
         val hipDepth = (hipHalfWidth * 0.34).coerceAtLeast(0.035)
         val centerline = pelvis - chest
-        val across = Vec3(-centerline.y, centerline.x, 0.0).normalized()
-            ?: Vec3(1.0, 0.0, 0.0)
+        val axis = centerline.normalized() ?: Vec3(0.0, -1.0, 0.0)
+        // Build a pose-following local frame so torso twist changes garment depth orientation.
+        val reference = if (kotlin.math.abs(axis.z) > 0.92) Vec3(1.0, 0.0, 0.0)
+            else Vec3(0.0, 0.0, 1.0)
+        val across = axis.cross(reference).normalized() ?: Vec3(1.0, 0.0, 0.0)
+        val depthAxis = across.cross(axis).normalized() ?: Vec3(0.0, 0.0, 1.0)
         val centerZTop = (leftShoulder.z + rightShoulder.z) * 0.5
         val centerZBottom = (leftHip.z + rightHip.z) * 0.5
         val targetsFront = ArrayList<Vec3>(rows * columns)
@@ -58,8 +62,8 @@ internal class Vipx3DClothRuntime(
                 val u = c.toDouble() / (columns - 1) * 2.0 - 1.0
                 val side = across * (u * halfWidth)
                 val base = Vec3(center.x + side.x, center.y + side.y, centerZ + side.z)
-                targetsFront += base + Vec3(0.0, 0.0, -halfDepth * 1.04)
-                targetsBack += base + Vec3(0.0, 0.0, halfDepth * 1.04)
+                targetsFront += base + depthAxis * (halfDepth * 1.04)
+                targetsBack += base - depthAxis * (halfDepth * 1.04)
             }
         }
 
@@ -101,7 +105,10 @@ internal class Vipx3DClothRuntime(
                 put(r * columns, targets[r * columns])
                 put(r * columns + columns - 1, targets[r * columns + columns - 1])
             }
-            for (c in 0 until columns) put(c, targets[c])
+            for (c in 0 until columns) {
+                put(c, targets[c])
+                put((rows - 1) * columns + c, targets[(rows - 1) * columns + c])
+            }
         }
         val result = GarmentClothSolver3D.step(
             vertices = vertices,
