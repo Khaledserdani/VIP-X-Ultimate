@@ -13,6 +13,11 @@ internal class ScreenGarmentOverlayView(context: Context) : View(context) {
     private var garmentColor = Color.WHITE
     private var garmentStyle = SheerGarmentStyle.CHIFFON_OVERLAY
 
+    fun clear() {
+        points = null
+        postInvalidateOnAnimation()
+    }
+
     fun update(vertices: FloatArray, colorHex: String, style: SheerGarmentStyle) {
         points = vertices.copyOf()
         garmentColor = runCatching { Color.parseColor(colorHex) }.getOrDefault(Color.WHITE)
