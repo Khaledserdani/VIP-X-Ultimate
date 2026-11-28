@@ -48,6 +48,7 @@ internal class ScreenCaptureAnalysisService : Service() {
         const val EXTRA_STATUS = "status"
         const val EXTRA_DETECTED = "detected"
         const val EXTRA_GARMENT_VERTICES = "garment_vertices"
+        const val EXTRA_GARMENT_CONTOUR = "garment_contour"
         const val EXTRA_SHOW_OVERLAY = "show_garment_overlay"
         const val EXTRA_GARMENT_COLOR = "garment_color"
         const val EXTRA_GARMENT_STYLE = "garment_style"
@@ -295,6 +296,7 @@ internal class ScreenCaptureAnalysisService : Service() {
                 .putExtra(EXTRA_STATUS, status)
                 .putExtra(EXTRA_DETECTED, detected)
                 .putExtra(EXTRA_GARMENT_VERTICES, garmentVertices)
+                .putExtra(EXTRA_GARMENT_CONTOUR, garmentContour)
         )
     }
 
