@@ -154,14 +154,14 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
             modifier = Modifier.fillMaxWidth().padding(13.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text("تحليل الأجسام على الشاشة • بث مباشر", color = Color(0xFF43E0C6))
+            Text("تحليل الجسم من محتوى الشاشة", color = Color(0xFF43E0C6))
             Text(
-                "عند تفعيل الزر الرئيسي، تظهر طبقة الملابس فوق التطبيق المفتوح وتتبع الجسم دون الحاجة لظهور الوجه. يتطلب ذلك إذن الظهور فوق التطبيقات وموافقة مشاركة الشاشة من Android. الإطارات تعالج محلياً ولا تُحفظ أو تُرسل. التطبيقات التي تحمي الشاشة قد تمنع الالتقاط.",
+                "يعالج VIP X الإطارات محلياً للتحقق من وضعية الجسم وحركته. لا يرسم خطوطاً أو هيكلاً أو ملابس فوق الفيديو، ولا يقسم شاشة المشاهدة. يتطلب بدء الالتقاط موافقة Android، وقد تمنع التطبيقات المحمية التقاط محتواها.",
                 color = Color(0xFFA8B9CA)
             )
             Text(
-                if (running) "التجربة الحية تعمل تلقائياً فوق المحتوى المسموح"
-                else "اختر التصميم واضغط «اعتماد الاختيار»؛ يبدأ التشغيل تلقائياً بعد موافقات Android النظامية",
+                if (running) "التحليل المحلي نشط؛ المحتوى الأصلي يبقى دون تعديل"
+                else "ابدأ التحليل بعد موافقة مشاركة الشاشة من Android",
                 color = Color(0xFF43E0C6)
             )
             OutlinedButton(
@@ -184,17 +184,8 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
             }
             Text(status, color = Color.White)
             if (bodyTeamReport.isNotBlank()) Text(bodyTeamReport, color = Color.White)
-            if (detected && garmentEnabled) {
-                Text("تم تتبع الجسم • القالب يبقى ثابتاً عند تعذر تحديث نقاط الجسم", color = Color(0xFF43E0C6))
-                Text("الملابس الافتراضية تتبع الجسم • الطبقة العائمة تعمل فوق التطبيقات", color = Color.White)
-                if (garment3DVertices != null && garment3DTriangles != null) {
-                    Vipx3DPreview(garment3DVertices, garment3DTriangles, selectedGarmentColorHex, selectedGarmentStyle, liningIndices = garmentLiningTriangles, outerIndices = garmentOuterTriangles, occluderIndices = garmentOccluderTriangles)
-                } else {
-                    LiveGarmentPreview(garmentVertices, selectedGarmentColorHex, selectedGarmentStyle, garmentContour, garmentLegs)
-                }
-                Text("طبقة مبطنة وغير كاشفة • تظهر فوق التطبيقات بعد منح الأذونات", color = Color(0xFFA8B9CA))
-            } else if (detected) {
-                Text("تم تتبع منطقة الجسم. تركيب الملابس متوقف من الزر الرئيسي.", color = Color(0xFFA8B9CA))
+            if (detected) {
+                Text("تم رصد وضعية جسم قابلة للتحليل. لا يتم عرض أي رسومات فوق المصدر.", color = Color(0xFFA8B9CA))
             }
         }
     }
