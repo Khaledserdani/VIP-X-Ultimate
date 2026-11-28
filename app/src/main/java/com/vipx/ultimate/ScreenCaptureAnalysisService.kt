@@ -42,6 +42,7 @@ internal class ScreenCaptureAnalysisService : Service() {
         const val EXTRA_RESULT_DATA = "result_data"
         const val EXTRA_STATUS = "status"
         const val EXTRA_DETECTED = "detected"
+        const val EXTRA_GARMENT_VERTICES = "garment_vertices"
         private const val CHANNEL_ID = "vipx_screen_analysis"
         private const val NOTIFICATION_ID = 7302
     }
@@ -116,12 +117,15 @@ internal class ScreenCaptureAnalysisService : Service() {
             processor = LiveFrameProcessor(
                 context = applicationContext,
                 onFrame = { frame ->
+                    val mesh = frame?.takeIf { it.hasReliablePose() }?.let { PoseGarmentRig.build(it) }
+                    val vertices = mesh?.takeIf { it.valid }?.vertices?.flatMap { listOf(it.x, it.y) }?.toFloatArray()
                     publish(
-                        status = if (frame?.hasReliablePose() == true)
-                            "تحليل الشاشة يعمل • تم رصد جسم"
+                        status = if (vertices != null)
+                            "تحليل البث يعمل • تم تتبع الجسم وتجهيز قالب الملابس"
                         else
-                            "تحليل الشاشة يعمل • لم يظهر جسم موثوق في الإطار",
-                        detected = frame?.hasReliablePose() == true
+                            "تحليل البث يعمل • لا توجد نقاط كافية لتركيب الملابس الآن",
+                        detected = vertices != null,
+                        garmentVertices = vertices
                     )
                 },
                 onError = { error ->
@@ -223,12 +227,12 @@ internal class ScreenCaptureAnalysisService : Service() {
         }
     }
 
-    private fun publish(status: String, detected: Boolean) {
+    private fun publish(status: String, detected: Boolean, garmentVertices: FloatArray? = null) {
         sendBroadcast(
             Intent(ACTION_STATUS)
                 .setPackage(packageName)
                 .putExtra(EXTRA_STATUS, status)
-                .putExtra(EXTRA_DETECTED, detected)
+                 .putExtra(EXTRA_DETECTED, detected)\n                .putExtra(EXTRA_GARMENT_VERTICES, garmentVertices)
         )
     }
 
