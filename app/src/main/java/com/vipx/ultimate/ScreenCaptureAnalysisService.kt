@@ -146,6 +146,7 @@ internal class ScreenCaptureAnalysisService : Service() {
             var lastGarmentVertices: FloatArray? = null
             var lastGarmentContour: FloatArray? = null
             var lastGarmentLegs: List<FloatArray> = emptyList()
+            var lastGarmentLegsObservedAtMs = 0L
             var lastGarmentObservedAtMs = 0L
             val maxOverlayPredictionAgeMs = 350L
             // Reuse the exact same on-device pose engine as the live camera path.
@@ -160,13 +161,28 @@ internal class ScreenCaptureAnalysisService : Service() {
                     val freshLegs = mesh?.takeIf { it.valid }?.legContours?.map { panel ->
                         panel.flatMap { listOf(it.x, it.y) }.toFloatArray()
                     } ?: emptyList()
+                    val nowMs = SystemClock.elapsedRealtime()
                     if (freshVertices != null) {
                         lastGarmentVertices = freshVertices
                         lastGarmentContour = freshContour
-                        lastGarmentLegs = freshLegs
-                        lastGarmentObservedAtMs = SystemClock.elapsedRealtime()
+                        lastGarmentObservedAtMs = nowMs
+                        // Do not erase both trouser legs because one knee/ankle
+                        // was briefly occluded during a jump or crossing step.
+                        if (freshLegs.size >= 2 ||
+                            lastGarmentLegsObservedAtMs == 0L ||
+                            nowMs - lastGarmentLegsObservedAtMs > maxOverlayPredictionAgeMs
+                        ) {
+                            lastGarmentLegs = freshLegs
+                            lastGarmentLegsObservedAtMs = if (freshLegs.isNotEmpty()) nowMs else 0L
+                        }
                     }
-                    val predictionAgeMs = SystemClock.elapsedRealtime() - lastGarmentObservedAtMs
+                    if (lastGarmentLegsObservedAtMs > 0L &&
+                        nowMs - lastGarmentLegsObservedAtMs > maxOverlayPredictionAgeMs
+                    ) {
+                        lastGarmentLegs = emptyList()
+                        lastGarmentLegsObservedAtMs = 0L
+                    }
+                    val predictionAgeMs = nowMs - lastGarmentObservedAtMs
                     val vertices = freshVertices ?: lastGarmentVertices?.takeIf {
                         lastGarmentObservedAtMs > 0L && predictionAgeMs in 0L..maxOverlayPredictionAgeMs
                     }
@@ -175,6 +191,7 @@ internal class ScreenCaptureAnalysisService : Service() {
                         lastGarmentVertices = null
                         lastGarmentContour = null
                         lastGarmentLegs = emptyList()
+                        lastGarmentLegsObservedAtMs = 0L
                     }
                     publish(
                         status = when {
