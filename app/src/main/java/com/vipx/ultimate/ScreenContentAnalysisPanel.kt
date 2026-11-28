@@ -37,7 +37,7 @@ import androidx.core.content.ContextCompat
  * This panel never attempts to start capture invisibly or reuse an old grant.
  */
 @Composable
-internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selectedGarmentStyle: SheerGarmentStyle, garmentEnabled: Boolean) {
+internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selectedGarmentStyle: SheerGarmentStyle, garmentEnabled: Boolean, autoStartRequest: Int) {
     val context = LocalContext.current
     val activity = context as? ComponentActivity
     var running by remember { mutableStateOf(false) }
@@ -68,6 +68,31 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
         } else {
             running = false
             status = "ألغيت موافقة مشاركة الشاشة؛ لم يبدأ أي التقاط"
+        }
+    }
+
+    val overlaySettingsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        if (Settings.canDrawOverlays(context)) {
+            val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+            consentLauncher.launch(manager.createScreenCaptureIntent())
+        } else {
+            status = "يلزم السماح بالظهور فوق التطبيقات لإكمال التشغيل التلقائي"
+        }
+    }
+
+    LaunchedEffect(autoStartRequest) {
+        if (autoStartRequest > 0 && !running && activity != null) {
+            if (garmentEnabled && !Settings.canDrawOverlays(context)) {
+                status = "السماح الأولي بالظهور فوق التطبيقات مطلوب مرة واحدة"
+                overlaySettingsLauncher.launch(
+                    Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName))
+                )
+            } else {
+                val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                consentLauncher.launch(manager.createScreenCaptureIntent())
+            }
         }
     }
 
@@ -125,21 +150,11 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
                 "عند تفعيل الزر الرئيسي، تظهر طبقة الملابس فوق التطبيق المفتوح وتتبع الجسم دون الحاجة لظهور الوجه. يتطلب ذلك إذن الظهور فوق التطبيقات وموافقة مشاركة الشاشة من Android. الإطارات تعالج محلياً ولا تُحفظ أو تُرسل. التطبيقات التي تحمي الشاشة قد تمنع الالتقاط.",
                 color = Color(0xFFA8B9CA)
             )
-            Button(
-                onClick = {
-                    if (garmentEnabled && !Settings.canDrawOverlays(context)) {
-                        status = "اسمح لـ VIP X بالظهور فوق التطبيقات، ثم ارجع واضغط الزر مرة أخرى"
-                        context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName)))
-                    } else {
-                        val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-                        consentLauncher.launch(manager.createScreenCaptureIntent())
-                    }
-                },
-                enabled = activity != null && !running,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(if (garmentEnabled) "تشغيل الملابس فوق التطبيقات الأخرى" else "مشاركة الشاشة وتحليل الأجسام")
-            }
+            Text(
+                if (running) "التجربة الحية تعمل تلقائياً فوق المحتوى المسموح"
+                else "اختر التصميم واضغط «اعتماد الاختيار»؛ يبدأ التشغيل تلقائياً بعد موافقات Android النظامية",
+                color = Color(0xFF43E0C6)
+            )
             OutlinedButton(
                 onClick = {
                     // Stop the already-running foreground service directly. Do not
