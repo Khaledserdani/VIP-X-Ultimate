@@ -27,7 +27,7 @@ class Vipx3DClothRuntimeTest {
         return ArticulatedRig3D(joints, ArticulatedRig3D.humanBoneLayout, timestamp)
     }
 
-    @Test fun createsTwoSeparateThreeDimensionalClothPanels() {
+    @Test fun createsTorsoAndLimbThreeDimensionalClothPanels() {
         val runtime = Vipx3DClothRuntime(rows = 10, columns = 12)
         val panels = runtime.update(rig(100_000_000L))
         assertEquals(10, panels.size)
@@ -67,6 +67,32 @@ class Vipx3DClothRuntimeTest {
         assertTrue(second.all { it.validate().isEmpty() })
         assertNotEquals(first[0].vertices[0].x, second[0].vertices[0].x, 1e-6)
         assertTrue(second.flatMap { it.vertices }.all { it.isFinite() })
+    }
+
+    @Test fun sleeveAndTrouserClothFollowBentElbowAndKneePoses() {
+        val runtime = Vipx3DClothRuntime(rows = 8, columns = 12)
+        runtime.update(rig(100_000_000L))
+        val base = rig(133_000_000L)
+        val movedJoints = base.joints.toMutableMap()
+        movedJoints["leftElbow"] = movedJoints.getValue("leftElbow").copy(
+            position = Vec3(-0.16, 0.08, 0.14)
+        )
+        movedJoints["leftWrist"] = movedJoints.getValue("leftWrist").copy(
+            position = Vec3(-0.03, -0.04, 0.22)
+        )
+        movedJoints["leftKnee"] = movedJoints.getValue("leftKnee").copy(
+            position = Vec3(-0.32, -0.52, 0.12)
+        )
+        movedJoints["leftAnkle"] = movedJoints.getValue("leftAnkle").copy(
+            position = Vec3(-0.48, -0.76, 0.18)
+        )
+        val bent = runtime.update(base.copy(joints = movedJoints))
+        val forearm = bent.single { it.sourceBone == "garment-cloth-leftForearm" }
+        val calf = bent.single { it.sourceBone == "garment-cloth-leftCalf" }
+        assertTrue(forearm.validate().isEmpty())
+        assertTrue(calf.validate().isEmpty())
+        assertTrue(forearm.vertices.all { it.isFinite() })
+        assertTrue(calf.vertices.all { it.isFinite() })
     }
 
     @Test fun keepsLowerHemAttachedToPelvisInsteadOfDroopingAway() {
