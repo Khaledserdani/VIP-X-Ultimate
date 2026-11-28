@@ -52,14 +52,26 @@ internal fun LiveGarmentPreview(vertices: FloatArray?, colorHex: String, style: 
         }
         fun sleeve(a: Int, b: Int, c: Int) {
             val sh = p(a); val el = p(b); val wr = p(c)
-            val dx = wr.x - sh.x; val dy = wr.y - sh.y
-            val len = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
-            val nx = -dy / len * 8.dp.toPx(); val ny = dx / len * 8.dp.toPx()
+            val shoulderSpan = kotlin.math.sqrt(
+                (p(1).x-p(0).x)*(p(1).x-p(0).x) + (p(1).y-p(0).y)*(p(1).y-p(0).y)
+            )
+            val upperHalf = (shoulderSpan * .105f).coerceIn(3.dp.toPx(), 14.dp.toPx())
+            val lowerHalf = (shoulderSpan * .075f).coerceIn(2.dp.toPx(), 11.dp.toPx())
+            fun normal(ax: Float, ay: Float, bx: Float, by: Float, half: Float): Offset {
+                val dx=bx-ax; val dy=by-ay
+                val len=kotlin.math.sqrt(dx*dx+dy*dy).coerceAtLeast(1f)
+                return Offset(-dy/len*half, dx/len*half)
+            }
+            val upper=normal(sh.x,sh.y,el.x,el.y,upperHalf)
+            val lower=normal(el.x,el.y,wr.x,wr.y,lowerHalf)
             val shape = Path().apply {
-                moveTo(sh.x + nx, sh.y + ny); lineTo(el.x + nx, el.y + ny)
-                lineTo(wr.x + nx * .55f, wr.y + ny * .55f)
-                lineTo(wr.x - nx * .55f, wr.y - ny * .55f)
-                lineTo(el.x - nx, el.y - ny); lineTo(sh.x - nx, sh.y - ny); close()
+                moveTo(sh.x+upper.x,sh.y+upper.y)
+                lineTo(el.x+upper.x,el.y+upper.y)
+                lineTo(wr.x+lower.x,wr.y+lower.y)
+                lineTo(wr.x-lower.x,wr.y-lower.y)
+                lineTo(el.x-upper.x,el.y-upper.y)
+                lineTo(sh.x-upper.x,sh.y-upper.y)
+                close()
             }
             drawPath(shape, base)
             drawPath(shape, outline, style = Stroke(width = 1.5.dp.toPx()))
