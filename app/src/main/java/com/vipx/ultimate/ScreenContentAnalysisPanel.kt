@@ -50,6 +50,7 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
     var garment3DTriangles by remember { mutableStateOf<IntArray?>(null) }
     var garmentLiningTriangles by remember { mutableStateOf<IntArray?>(null) }
     var garmentOuterTriangles by remember { mutableStateOf<IntArray?>(null) }
+    var garmentOccluderTriangles by remember { mutableStateOf<IntArray?>(null) }
     var bodyTeamReport by remember { mutableStateOf("") }
 
     val consentLauncher = rememberLauncherForActivityResult(
@@ -117,6 +118,7 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
                 garment3DTriangles = intent.getIntArrayExtra(ScreenCaptureAnalysisService.EXTRA_3D_TRIANGLES)
                 garmentLiningTriangles = intent.getIntArrayExtra(ScreenCaptureAnalysisService.EXTRA_3D_LINING_TRIANGLES)
                 garmentOuterTriangles = intent.getIntArrayExtra(ScreenCaptureAnalysisService.EXTRA_3D_OUTER_TRIANGLES)
+                garmentOccluderTriangles = intent.getIntArrayExtra(ScreenCaptureAnalysisService.EXTRA_3D_OCCLUDER_TRIANGLES)
                 bodyTeamReport = intent.getStringExtra(ScreenCaptureAnalysisService.EXTRA_BODY_TEAM_REPORT).orEmpty()
                 if (bodyTeamReport.isNotBlank()) onBodyAnalysis(bodyTeamReport)
                 if (status.contains("إيقاف") || status.contains("أوقف") || status.contains("توقف") || status.contains("ألغى") || status.contains("تعذر")) {
@@ -186,7 +188,7 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
                 Text("تم تتبع الجسم • القالب يبقى ثابتاً عند تعذر تحديث نقاط الجسم", color = Color(0xFF43E0C6))
                 Text("الملابس الافتراضية تتبع الجسم • الطبقة العائمة تعمل فوق التطبيقات", color = Color.White)
                 if (garment3DVertices != null && garment3DTriangles != null) {
-                    Vipx3DPreview(garment3DVertices, garment3DTriangles, selectedGarmentColorHex, selectedGarmentStyle, liningIndices = garmentLiningTriangles, outerIndices = garmentOuterTriangles)
+                    Vipx3DPreview(garment3DVertices, garment3DTriangles, selectedGarmentColorHex, selectedGarmentStyle, liningIndices = garmentLiningTriangles, outerIndices = garmentOuterTriangles, occluderIndices = garmentOccluderTriangles)
                 } else {
                     LiveGarmentPreview(garmentVertices, selectedGarmentColorHex, selectedGarmentStyle, garmentContour, garmentLegs)
                 }
