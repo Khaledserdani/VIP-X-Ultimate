@@ -21,7 +21,9 @@ internal data class GarmentOverlayMesh(
     val valid: Boolean,
     val reason: String,
     /** Dense torso boundary from MediaPipe's person-segmentation mask, when available. */
-    val torsoContour: List<GarmentOverlayVertex> = emptyList()
+    val torsoContour: List<GarmentOverlayVertex> = emptyList(),
+    /** Separate left/right lower-body garment panels, ordered around each leg. */
+    val legContours: List<List<GarmentOverlayVertex>> = emptyList()
 )
 
 internal object PoseGarmentRig {
@@ -39,10 +41,6 @@ internal object PoseGarmentRig {
         if (torsoPoints.any { !validPoint(it, MIN_CONFIDENCE) }) {
             return invalid("نقاط الكتفين أو الوركين غير واضحة")
         }
-        if (leftShoulder.y >= leftHip.y || rightShoulder.y >= rightHip.y) {
-            return invalid("اتجاه الجذع غير صالح لتركيب القالب")
-        }
-
         val shoulderWidth = kotlin.math.abs(rightShoulder.x - leftShoulder.x)
         val hipWidth = kotlin.math.abs(rightHip.x - leftHip.x)
         // In a side-on turn, left/right landmarks can nearly overlap in screen X.
@@ -58,9 +56,15 @@ internal object PoseGarmentRig {
         val shoulderMidY = (leftShoulder.y + rightShoulder.y) / 2f
         val hipMidX = (leftHip.x + rightHip.x) / 2f
         val hipMidY = (leftHip.y + rightHip.y) / 2f
-        val torsoHeight = hipMidY - shoulderMidY
-        if (!torsoHeight.isFinite() || torsoHeight < 0.04f) {
-            return invalid("ارتفاع الجذع غير كافٍ")
+        // Use the shoulder-to-pelvis vector length, not screen-Y ordering:
+        // jumping, lying down and falling can rotate the whole body sideways
+        // or even upside down while the torso remains perfectly trackable.
+        val torsoLength = kotlin.math.hypot(
+            (hipMidX - shoulderMidX).toDouble(),
+            (hipMidY - shoulderMidY).toDouble()
+        ).toFloat()
+        if (!torsoLength.isFinite() || torsoLength < 0.04f) {
+            return invalid("طول محور الجذع غير كافٍ")
         }
 
         // Follow the body's lean instead of keeping the waist on a vertical
@@ -111,7 +115,18 @@ internal object PoseGarmentRig {
             rightChest
         )
         val sleeves = (if (leftArm.second) 1 else 0) + (if (rightArm.second) 1 else 0)
-        val contour = buildSegmentationTorsoContour(frame.silhouette, shoulderMidX, shoulderMidY, hipMidX, hipMidY, shoulderWidth, hipWidth)
+        val mostlyUpright = kotlin.math.abs(hipMidY - shoulderMidY) >
+            kotlin.math.abs(hipMidX - shoulderMidX) * 0.65f
+        // The current row-based segmentation contour is valid only when the
+        // torso axis is mostly vertical. For horizontal/inverted falls, keep
+        // the articulated landmark mesh rather than rotate a row mask wrongly.
+        val contour = if (mostlyUpright) buildSegmentationTorsoContour(
+            frame.silhouette, shoulderMidX, shoulderMidY, hipMidX, hipMidY, shoulderWidth, hipWidth
+        ) else emptyList()
+        val legs = listOf(
+            buildLegPanel(frame, hipIndex = 23, kneeIndex = 25, ankleIndex = 27, footIndex = 31, side = "left", hipWidth = hipWidth),
+            buildLegPanel(frame, hipIndex = 24, kneeIndex = 26, ankleIndex = 28, footIndex = 32, side = "right", hipWidth = hipWidth)
+        ).filter { it.size >= 6 }
         return GarmentOverlayMesh(
             vertices = vertices,
             bodyAnchorIndices = listOf(0, 1, 2, 3, 4, 5, 8, 9),
@@ -119,10 +134,59 @@ internal object PoseGarmentRig {
             reason = if (contour.size >= 24) "حدود الجسم الدقيقة مستخرجة من قناع الفصل؛ الجذع والذراعان جاهزان"
                 else if (sleeves == 2) "قالب الجذع والذراعين جاهز؛ قناع الحدود الدقيقة غير متاح"
                 else "قالب الجذع جاهز؛ الأكمام تنتظر وضوح الذراع",
-            torsoContour = contour
+            torsoContour = contour,
+            legContours = legs
         )
     }
 
+
+    /**
+     * Articulated leg panel from hip, knee, ankle and foot landmarks.
+     * Widths are conservative estimates scaled from the measured pelvis width;
+     * they are not anatomical circumference measurements.
+     */
+    private fun buildLegPanel(
+        frame: TrackedBodyFrame,
+        hipIndex: Int,
+        kneeIndex: Int,
+        ankleIndex: Int,
+        footIndex: Int,
+        side: String,
+        hipWidth: Float
+    ): List<GarmentOverlayVertex> {
+        val hip = frame.imageLandmarks.getOrNull(hipIndex) ?: return emptyList()
+        val knee = frame.imageLandmarks.getOrNull(kneeIndex) ?: return emptyList()
+        val ankle = frame.imageLandmarks.getOrNull(ankleIndex) ?: return emptyList()
+        val foot = frame.imageLandmarks.getOrNull(footIndex) ?: ankle
+        if (!validPoint(hip, 0.45f) || !validPoint(knee, 0.40f) ||
+            !validPoint(ankle, 0.40f)) return emptyList()
+        val scale = hipWidth.coerceIn(0.025f, 0.32f)
+        fun offset(a: BodyLandmark, b: BodyLandmark, half: Float, sign: Float): GarmentOverlayVertex {
+            val dx = b.x - a.x
+            val dy = b.y - a.y
+            val len = kotlin.math.hypot(dx.toDouble(), dy.toDouble()).toFloat().coerceAtLeast(0.0001f)
+            return GarmentOverlayVertex(
+                (a.x - dy / len * half * sign).coerceIn(0f, 1f),
+                (a.y + dx / len * half * sign).coerceIn(0f, 1f)
+            )
+        }
+        val thighHalf = scale * 0.24f
+        val calfHalf = scale * 0.14f
+        val upperA = offset(hip, knee, thighHalf, 1f)
+        val upperB = offset(hip, knee, thighHalf, -1f)
+        val lowerA = offset(knee, ankle, calfHalf, 1f)
+        val lowerB = offset(knee, ankle, calfHalf, -1f)
+        val toe = if (validPoint(foot, 0.35f)) foot else ankle
+        // Close around the outer and inner edge; keep knee articulation explicit.
+        return listOf(
+            upperA,
+            offset(knee, ankle, calfHalf, 1f),
+            offset(ankle, toe, calfHalf * 0.55f, 1f),
+            offset(ankle, toe, calfHalf * 0.55f, -1f),
+            lowerB,
+            upperB
+        )
+    }
 
     /**
      * Builds a dense torso boundary from the person-segmentation mask.
