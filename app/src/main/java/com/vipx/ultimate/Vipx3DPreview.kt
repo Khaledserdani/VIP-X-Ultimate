@@ -5,6 +5,7 @@ import android.graphics.PixelFormat
 import android.opengl.GLSurfaceView
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -104,12 +105,13 @@ internal fun Vipx3DPreview(
     vertices: FloatArray?,
     indices: IntArray?,
     colorHex: String,
-    style: SheerGarmentStyle
+    style: SheerGarmentStyle,
+    modifier: Modifier = Modifier.fillMaxWidth().height(230.dp)
 ) {
     val geometry = remember(vertices, indices) { vertices to indices }
     AndroidView(
         factory = { context -> Vipx3DPreviewSurface(context) },
         update = { view -> view.showGeometry(geometry.first, geometry.second, colorHex, style) },
-        modifier = Modifier.fillMaxWidth().height(230.dp)
+        modifier = modifier
     )
 }
