@@ -9,13 +9,20 @@ internal object MediaPipeWorldRigAdapter {
         if (frame.worldLandmarks.size < 33) return null
         val source = frame.worldLandmarks
         fun point(index: Int): RigJoint3D? {
-            val p = source.getOrNull(index) ?: return null
-            if (p.confidence < 0.35f || !p.x.isFinite() || !p.y.isFinite() || !p.z.isFinite()) return null
-            // Convert image/model Y-down convention into the renderer's Y-up convention.
+            val image = frame.imageLandmarks.getOrNull(index) ?: return null
+            val world = source.getOrNull(index) ?: return null
+            val confidence = minOf(image.confidence, world.confidence)
+            if (confidence < 0.35f || !image.x.isFinite() || !image.y.isFinite() || !world.z.isFinite()) return null
+            // Anchor X/Y to the captured frame for screen registration; use model Z
+            // only as estimated depth ordering. Coordinates are normalized device space.
             return RigJoint3D(
                 name = "mp_$index",
-                position = Vec3(p.x.toDouble(), -p.y.toDouble(), p.z.toDouble()),
-                confidence = p.confidence.toDouble(),
+                position = Vec3(
+                    image.x.toDouble() * 2.0 - 1.0,
+                    1.0 - image.y.toDouble() * 2.0,
+                    world.z.toDouble() * 0.65
+                ),
+                confidence = confidence.toDouble(),
                 origin = RigDataOrigin.MONOCULAR_ESTIMATE
             )
         }
