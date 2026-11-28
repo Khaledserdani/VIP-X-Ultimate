@@ -25,13 +25,14 @@ class SheerGarmentCatalogTest {
         })
     }
 
-    @Test fun adultCollectionIsSeparateAndContainsOnlyFullyLinedAdultFashion() {
+    @Test fun adultCollectionIsSeparateAndUsesIntegratedPatternLining() {
         assertEquals(3, SheerGarmentCatalog.adultPresets.size)
         assertTrue(SheerGarmentCatalog.adultPresets.all {
             it.id.startsWith("adult_") && SheerGarmentCatalog.validateForPreview(it)
         })
         assertEquals(3, SheerGarmentCatalog.adultPresets.map { it.id }.distinct().size)
-        assertTrue(SheerGarmentCatalog.adultPresets.any { it.id == "adult_swim_sport" })
+        assertTrue(SheerGarmentCatalog.adultPresets.any { it.id == "adult_swim_sport" && it.lining == LiningCoverage.CONTOURED_OPAQUE_INSERTS })
+        assertTrue(SheerGarmentCatalog.adultPresets.any { it.id == "adult_evening_lace" && it.lining == LiningCoverage.CONTOURED_OPAQUE_INSERTS })
         assertTrue(SheerGarmentCatalog.adultPresets.none { it.id in SheerGarmentCatalog.presets.map { normal -> normal.id } })
     }
 
