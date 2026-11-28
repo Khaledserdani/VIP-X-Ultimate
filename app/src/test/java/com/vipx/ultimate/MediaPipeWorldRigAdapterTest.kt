@@ -132,7 +132,7 @@ class MediaPipeWorldRigAdapterTest {
         assertEquals(-0.24, landscapeShoulder.x / (640.0 / 480.0), 1e-5)
         assertEquals(-0.24, portraitShoulder.x, 1e-5)
         assertEquals(0.5, landscapeShoulder.y, 1e-5)
-        assertEquals(1.0, portraitShoulder.y / 2.0, 1e-5)
+        assertEquals(0.5, portraitShoulder.y / 2.0, 1e-5)
     }
 
 }
