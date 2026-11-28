@@ -24,7 +24,7 @@ class PoseGarmentRigTest {
         val before = original.imageLandmarks.toList()
         val mesh = PoseGarmentRig.build(original)
         assertTrue(mesh.valid)
-        assertEquals(11, mesh.vertices.size)
+        assertEquals(13, mesh.vertices.size)
         assertEquals(listOf(0, 1, 2, 3, 4, 5, 8, 9), mesh.bodyAnchorIndices)
         assertEquals(before, original.imageLandmarks)
     }
@@ -53,6 +53,25 @@ class PoseGarmentRigTest {
         assertTrue(mesh.valid)
         assertTrue("dense contour should be attached", mesh.torsoContour.size >= 24)
         assertTrue(mesh.torsoContour.all { it.x in 0f..1f && it.y in 0f..1f })
+    }
+
+
+    @Test fun followsTiltedAndRotatedPelvisAnchors() {
+        val original = frame()
+        val points = original.imageLandmarks.toMutableList()
+        // The pelvis is turned/tilted: the right hip is lower and shifted
+        // rather than lying on an invented horizontal hip line.
+        points[23] = points[23].copy(x = 0.44f, y = 0.61f)
+        points[24] = points[24].copy(x = 0.58f, y = 0.68f)
+        val mesh = PoseGarmentRig.build(original.copy(imageLandmarks = points))
+        assertTrue(mesh.valid)
+        assertEquals(points[23].x, mesh.vertices[8].x, 0.0001f)
+        assertEquals(points[23].y, mesh.vertices[8].y, 0.0001f)
+        assertEquals(points[24].x, mesh.vertices[9].x, 0.0001f)
+        assertEquals(points[24].y, mesh.vertices[9].y, 0.0001f)
+        // Chest anchors move with torso lean, rather than staying vertical.
+        assertTrue(mesh.vertices[11].x < mesh.vertices[12].x)
+        assertTrue(mesh.vertices[11].y < mesh.vertices[8].y)
     }
 
     @Test fun rejectsLowConfidenceBodyAnchors() {
