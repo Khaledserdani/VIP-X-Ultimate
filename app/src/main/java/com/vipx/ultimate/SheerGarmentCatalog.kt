@@ -1,6 +1,6 @@
 package com.vipx.ultimate
 
-/** Modern sheer-look garments. All transparent-effect fabrics require an opaque lining. */
+/** Fashion metadata for sheer-look garments. Lining describes garment construction only; the preview never paints a blanket over source pixels. */
 internal enum class SheerGarmentStyle {
     CHIFFON_OVERLAY,
     TULLE_LAYERED,
@@ -116,7 +116,7 @@ internal object SheerGarmentCatalog {
         )
     )
 
-    /** +21 extends the adult collection with additional fully lined couture options. */
+    /** +21 extends the adult fashion collection with additional couture options. */
     val age21Presets = adultPresets + listOf(
         SheerGarmentPreset(
             "21_couture_drape", "فستان كوتور بانسياب جانبي",
