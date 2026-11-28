@@ -119,19 +119,19 @@ internal object PoseGarmentRig {
         shoulderWidth: Float,
         hipWidth: Float
     ): List<GarmentOverlayVertex> {
-        if (silhouette?.valid != true || silhouette.rowLeftEdges.size < 24 ||
+        if (silhouette?.valid != true || silhouette.rowLeftEdges.size < 48 ||
             silhouette.rowRightEdges.size != silhouette.rowLeftEdges.size) return emptyList()
         val top = shoulderY.coerceIn(0f, 1f)
         val bottom = hipY.coerceIn(0f, 1f)
         if (bottom - top < 0.04f) return emptyList()
-        val left = ArrayList<GarmentOverlayVertex>(24)
+        val left = ArrayList<GarmentOverlayVertex>(48)
         val right = ArrayList<GarmentOverlayVertex>(24)
         val maskTop = silhouette.top.toFloat() / silhouette.maskHeight
         val maskHeight = (silhouette.bottom - silhouette.top + 1).toFloat() / silhouette.maskHeight
         if (maskHeight <= 0f) return emptyList()
         val count = silhouette.rowLeftEdges.size
-        repeat(24) { index ->
-            val t = index / 23f
+        repeat(48) { index ->
+            val t = index / 47f
             val y = top + (bottom - top) * t
             val maskIndex = (((y - maskTop) / maskHeight) * (count - 1)).toInt().coerceIn(0, count - 1)
             val maskLeft = silhouette.rowLeftEdges[maskIndex]
