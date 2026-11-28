@@ -52,7 +52,7 @@ internal fun OpaqueSwimwearPicker(
                     }
                     Text(
                         if (selected) "محدد" else preset.color.name,
-                        color = Color(preset.color.hex.toColorLongSafe())
+                        color = Color(android.graphics.Color.parseColor(preset.color.hex))
                     )
                 }
             }
