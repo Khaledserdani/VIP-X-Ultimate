@@ -10,6 +10,9 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import android.graphics.PixelFormat
+import android.provider.Settings
+import android.view.Gravity
+import android.view.WindowManager
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.media.Image
@@ -43,6 +46,9 @@ internal class ScreenCaptureAnalysisService : Service() {
         const val EXTRA_STATUS = "status"
         const val EXTRA_DETECTED = "detected"
         const val EXTRA_GARMENT_VERTICES = "garment_vertices"
+        const val EXTRA_SHOW_OVERLAY = "show_garment_overlay"
+        const val EXTRA_GARMENT_COLOR = "garment_color"
+        const val EXTRA_GARMENT_STYLE = "garment_style"
         private const val CHANNEL_ID = "vipx_screen_analysis"
         private const val NOTIFICATION_ID = 7302
     }
