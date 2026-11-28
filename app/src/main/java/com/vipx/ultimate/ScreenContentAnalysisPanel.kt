@@ -163,7 +163,7 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
                 Text("تم تتبع الجسم • القالب يبقى ثابتاً عند تعذر تحديث نقاط الجسم", color = Color(0xFF43E0C6))
                 Text("الملابس الافتراضية تتبع الجسم • الطبقة العائمة تعمل فوق التطبيقات", color = Color.White)
                 if (garment3DVertices != null && garment3DTriangles != null) {
-                    Vipx3DPreview(garment3DVertices, garment3DTriangles)
+                    Vipx3DPreview(garment3DVertices, garment3DTriangles, selectedGarmentColorHex, selectedGarmentStyle)
                 } else {
                     LiveGarmentPreview(garmentVertices, selectedGarmentColorHex, selectedGarmentStyle, garmentContour, garmentLegs)
                 }
