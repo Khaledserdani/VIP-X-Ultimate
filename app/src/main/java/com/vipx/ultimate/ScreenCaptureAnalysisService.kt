@@ -337,26 +337,7 @@ internal class ScreenCaptureAnalysisService : Service() {
             previewClothRuntime.reset()
             emptyList()
         }
-        val vertexCount = previewMeshes.sumOf { it.vertices.size }
-        val triangleCount = previewMeshes.sumOf { it.triangles.size }
-        val previewVertices = if (vertexCount > 0) FloatArray(vertexCount * 3) else null
-        val previewTriangles = if (triangleCount > 0) IntArray(triangleCount * 3) else null
-        if (previewVertices != null && previewTriangles != null) {
-            var vertexOffset = 0
-            var triangleOffset = 0
-            previewMeshes.forEach { mesh ->
-                mesh.vertices.forEach { point ->
-                    previewVertices[vertexOffset++] = point.x.toFloat()
-                    previewVertices[vertexOffset++] = point.y.toFloat()
-                    previewVertices[vertexOffset++] = point.z.toFloat()
-                }
-                mesh.triangles.forEach { face ->
-                    previewTriangles[triangleOffset++] = face[0] + vertexOffset / 3 - mesh.vertices.size
-                    previewTriangles[triangleOffset++] = face[1] + vertexOffset / 3 - mesh.vertices.size
-                    previewTriangles[triangleOffset++] = face[2] + vertexOffset / 3 - mesh.vertices.size
-                }
-            }
-        }
+        val packedPreview = Vipx3DGeometryPacker.pack(previewMeshes)
         sendBroadcast(
             Intent(ACTION_STATUS)
                 .setPackage(packageName)
@@ -365,8 +346,8 @@ internal class ScreenCaptureAnalysisService : Service() {
                 .putExtra(EXTRA_GARMENT_VERTICES, garmentVertices)
                 .putExtra(EXTRA_GARMENT_CONTOUR, garmentContour)
                 .putExtra(EXTRA_GARMENT_LEGS, ArrayList(garmentLegs))
-                .putExtra(EXTRA_3D_VERTICES, previewVertices)
-                .putExtra(EXTRA_3D_TRIANGLES, previewTriangles)
+                .putExtra(EXTRA_3D_VERTICES, packedPreview?.vertices)
+                .putExtra(EXTRA_3D_TRIANGLES, packedPreview?.triangles)
         )
     }
 
