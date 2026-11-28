@@ -1,0 +1,59 @@
+package com.vipx.ultimate
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class Vipx3DClothRuntimeTest {
+    private fun rig(timestamp: Long, shiftX: Double = 0.0): ArticulatedRig3D {
+        fun joint(name: String, x: Double, y: Double, z: Double = 0.0) =
+            RigJoint3D(name, Vec3(x + shiftX, y, z), 0.95, RigDataOrigin.MONOCULAR_ESTIMATE)
+        val joints = listOf(
+            joint("pelvis", 0.0, -0.25),
+            joint("chest", 0.0, 0.35),
+            joint("neck", 0.0, 0.48),
+            joint("leftShoulder", -0.24, 0.34),
+            joint("rightShoulder", 0.24, 0.34),
+            joint("leftElbow", -0.36, 0.12),
+            joint("leftWrist", -0.42, -0.04),
+            joint("rightElbow", 0.36, 0.12),
+            joint("rightWrist", 0.42, -0.04),
+            joint("leftHip", -0.14, -0.27),
+            joint("leftKnee", -0.15, -0.60),
+            joint("leftAnkle", -0.16, -0.90),
+            joint("rightHip", 0.14, -0.27),
+            joint("rightKnee", 0.15, -0.60),
+            joint("rightAnkle", 0.16, -0.90)
+        ).associateBy { it.name }
+        return ArticulatedRig3D(joints, ArticulatedRig3D.humanBoneLayout, timestamp)
+    }
+
+    @Test fun createsTwoSeparateThreeDimensionalClothPanels() {
+        val runtime = Vipx3DClothRuntime(rows = 10, columns = 12)
+        val panels = runtime.update(rig(100_000_000L))
+        assertEquals(2, panels.size)
+        assertEquals("garment-cloth-front", panels[0].sourceBone)
+        assertEquals("garment-cloth-back", panels[1].sourceBone)
+        assertTrue(panels.all { it.validate().isEmpty() })
+        assertEquals(120, panels[0].vertices.size)
+        assertEquals(198, panels[0].triangles.size)
+    }
+
+    @Test fun preservesClothStateAcrossTrackedFramesAndFollowsBodyMotion() {
+        val runtime = Vipx3DClothRuntime()
+        val first = runtime.update(rig(100_000_000L))
+        val second = runtime.update(rig(133_000_000L, shiftX = 0.08))
+        assertEquals(2, second.size)
+        assertTrue(second.all { it.validate().isEmpty() })
+        assertNotEquals(first[0].vertices[0].x, second[0].vertices[0].x, 1e-6)
+        assertTrue(second.flatMap { it.vertices }.all { it.isFinite() })
+    }
+
+    @Test fun resetStartsFreshClothState() {
+        val runtime = Vipx3DClothRuntime()
+        val first = runtime.update(rig(100_000_000L))
+        runtime.reset()
+        val afterReset = runtime.update(rig(100_000_000L))
+        assertEquals(first[0].vertices.map { it.x }, afterReset[0].vertices.map { it.x })
+        assertEquals(first[0].vertices.map { it.y }, afterReset[0].vertices.map { it.y })
+    }
+}
