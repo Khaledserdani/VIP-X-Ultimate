@@ -16,7 +16,8 @@ internal data class PackedVipx3DGeometry(
     val vertices: FloatArray,
     val triangles: IntArray,
     val liningTriangles: IntArray,
-    val outerTriangles: IntArray
+    val outerTriangles: IntArray,
+    val occluderTriangles: IntArray
 )
 
 internal object Vipx3DGeometryPacker {
@@ -30,6 +31,7 @@ internal object Vipx3DGeometryPacker {
         val triangles = IntArray(triangleCount * 3)
         val liningTriangles = ArrayList<Int>()
         val outerTriangles = ArrayList<Int>()
+        val occluderTriangles = ArrayList<Int>()
         var vertexCursor = 0
         var triangleCursor = 0
         var vertexBase = 0
@@ -40,7 +42,11 @@ internal object Vipx3DGeometryPacker {
                 vertices[vertexCursor++] = point.z.toFloat()
             }
             mesh.triangles.forEach { face ->
-                val target = if (mesh.sourceBone.startsWith("lining-")) liningTriangles else outerTriangles
+                val target = when {
+                    mesh.sourceBone.startsWith("occluder-") -> occluderTriangles
+                    mesh.sourceBone.startsWith("lining-") -> liningTriangles
+                    else -> outerTriangles
+                }
                 target += face[0] + vertexBase
                 target += face[1] + vertexBase
                 target += face[2] + vertexBase
@@ -50,7 +56,7 @@ internal object Vipx3DGeometryPacker {
             }
             vertexBase += mesh.vertices.size
         }
-        return PackedVipx3DGeometry(vertices, triangles, liningTriangles.toIntArray(), outerTriangles.toIntArray())
+        return PackedVipx3DGeometry(vertices, triangles, liningTriangles.toIntArray(), outerTriangles.toIntArray(), occluderTriangles.toIntArray())
     }
 }
 
@@ -68,7 +74,7 @@ internal class Vipx3DPreviewSurface(context: Context) : GLSurfaceView(context) {
         setBackgroundColor(android.graphics.Color.TRANSPARENT)
     }
 
-    fun showGeometry(vertices: FloatArray?, indices: IntArray?, liningIndices: IntArray?, outerIndices: IntArray?, colorHex: String, style: SheerGarmentStyle) {
+    fun showGeometry(vertices: FloatArray?, indices: IntArray?, liningIndices: IntArray?, outerIndices: IntArray?, occluderIndices: IntArray?, colorHex: String, style: SheerGarmentStyle) {
         sceneRenderer.setAppearance(colorHex, style)
         if (vertices == null || indices == null || vertices.size < 18 ||
             vertices.size % 3 != 0 || indices.size < 3 || indices.size % 3 != 0) {
@@ -96,6 +102,10 @@ internal class Vipx3DPreviewSurface(context: Context) : GLSurfaceView(context) {
             return faces
         }
         val meshes = mutableListOf<TriangleMesh3D>()
+        if (occluderIndices != null && occluderIndices.isNotEmpty()) {
+            val occluder = TriangleMesh3D(points, facesFrom(occluderIndices), "occluder-body", estimatedGeometry = true)
+            if (occluder.validate().isEmpty()) meshes += occluder
+        }
         if (liningIndices != null && liningIndices.isNotEmpty()) {
             val lining = TriangleMesh3D(points, facesFrom(liningIndices), "lining-inner", estimatedGeometry = true)
             if (lining.validate().isEmpty()) meshes += lining
@@ -126,12 +136,13 @@ internal fun Vipx3DPreview(
     style: SheerGarmentStyle,
     liningIndices: IntArray? = null,
     outerIndices: IntArray? = null,
+    occluderIndices: IntArray? = null,
     modifier: Modifier = Modifier.fillMaxWidth().height(230.dp)
 ) {
     val geometry = remember(vertices, indices) { vertices to indices }
     AndroidView(
         factory = { context -> Vipx3DPreviewSurface(context) },
-        update = { view -> view.showGeometry(geometry.first, geometry.second, liningIndices, outerIndices, colorHex, style) },
+        update = { view -> view.showGeometry(geometry.first, geometry.second, liningIndices, outerIndices, occluderIndices, colorHex, style) },
         modifier = modifier
     )
 }
