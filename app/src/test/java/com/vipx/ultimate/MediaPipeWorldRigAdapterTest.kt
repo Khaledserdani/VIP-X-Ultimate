@@ -1,0 +1,47 @@
+package com.vipx.ultimate
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class MediaPipeWorldRigAdapterTest {
+    @Test fun convertsWorldLandmarksIntoEstimated3DRig() {
+        val points = MutableList(33) { index ->
+            BodyLandmark(index, index * 0.01f, index * 0.02f, index * -0.005f, 0.95f)
+        }.toMutableList()
+        // Keep the key joints distinct to avoid degenerate bones.
+        points[11] = BodyLandmark(11, -0.2f, -0.4f, 0.01f, 0.95f)
+        points[12] = BodyLandmark(12, 0.2f, -0.4f, 0.02f, 0.95f)
+        points[23] = BodyLandmark(23, -0.12f, 0.0f, 0.0f, 0.95f)
+        points[24] = BodyLandmark(24, 0.12f, 0.0f, 0.0f, 0.95f)
+        points[13] = BodyLandmark(13, -0.32f, -0.2f, 0.02f, 0.9f)
+        points[15] = BodyLandmark(15, -0.4f, 0.0f, 0.03f, 0.9f)
+        points[14] = BodyLandmark(14, 0.32f, -0.2f, -0.02f, 0.9f)
+        points[16] = BodyLandmark(16, 0.4f, 0.0f, -0.03f, 0.9f)
+        points[25] = BodyLandmark(25, -0.13f, 0.4f, 0.02f, 0.9f)
+        points[27] = BodyLandmark(27, -0.14f, 0.8f, 0.03f, 0.9f)
+        points[31] = BodyLandmark(31, -0.2f, 0.85f, 0.05f, 0.9f)
+        points[26] = BodyLandmark(26, 0.13f, 0.4f, -0.02f, 0.9f)
+        points[28] = BodyLandmark(28, 0.14f, 0.8f, -0.03f, 0.9f)
+        points[32] = BodyLandmark(32, 0.2f, 0.85f, -0.05f, 0.9f)
+        val frame = TrackedBodyFrame(
+            timestampMs = 1234L, imageWidth = 640, imageHeight = 480,
+            imageLandmarks = points, worldLandmarks = points,
+            segmentationMaskAvailable = false
+        )
+        val rig = MediaPipeWorldRigAdapter.from(frame)
+        assertNotNull(rig)
+        assertTrue(rig!!.validate().toString(), rig.validate().isEmpty())
+        assertEquals(RigDataOrigin.MONOCULAR_ESTIMATE, rig.joints.getValue("chest").origin)
+        assertTrue(rig.bones.any { it.name == "leftFoot" })
+        assertTrue(BodyVolumeMeshBuilder3D.buildRig(rig).isNotEmpty())
+    }
+
+    @Test fun refusesFramesWithoutWorldLandmarksOrReliableCoreJoints() {
+        val empty = TrackedBodyFrame(1L, 10, 10, emptyList(), emptyList(), false)
+        assertNull(MediaPipeWorldRigAdapter.from(empty))
+        val points = MutableList(33) { i -> BodyLandmark(i, 0f, 0f, 0f, 0.9f) }
+        val frame = TrackedBodyFrame(1L, 10, 10, points, points, false)
+        // All points collapse to one coordinate, so every derived bone is degenerate.
+        assertNull(MediaPipeWorldRigAdapter.from(frame))
+    }
+}
