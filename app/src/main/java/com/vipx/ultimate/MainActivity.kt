@@ -145,6 +145,8 @@ private fun VipBuilderScreen(){
     var aiAdvice by remember { mutableStateOf("") }
     var bodyTeamLiveReport by remember { mutableStateOf("في انتظار أول إطار جسم لتحليل الملاءمة والحركة فعلياً") }
     var llmAnalysisStartedForGarment by remember { mutableStateOf(false) }
+    var modelDownloadRequested by remember { mutableStateOf(false) }
+    var modelDownloadProgress by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(Unit) {
         if (LocalLlmRuntime.isModelDownloaded(context)) {
@@ -156,6 +158,58 @@ private fun VipBuilderScreen(){
             }
         } else {
             modelStatus = "النموذج المحلي غير مثبت بعد؛ تجربة الملابس الأساسية تعمل دون اشتراك"
+        }
+        val pendingDownload = withContext(Dispatchers.IO) {
+            runCatching {
+                WorkManager.getInstance(context)
+                    .getWorkInfosForUniqueWork(ModelDownloadWorker.UNIQUE_WORK_NAME).get().firstOrNull()
+            }.getOrNull()
+        }
+        modelDownloadRequested = pendingDownload?.state?.isFinished == false
+        modelDownloadProgress = pendingDownload?.progress?.getInt(ModelDownloadWorker.KEY_PROGRESS, 0) ?: 0
+    }
+
+    LaunchedEffect(modelDownloadRequested) {
+        if (!modelDownloadRequested) return@LaunchedEffect
+        while (true) {
+            val work = withContext(Dispatchers.IO) {
+                runCatching {
+                    WorkManager.getInstance(context)
+                        .getWorkInfosForUniqueWork(ModelDownloadWorker.UNIQUE_WORK_NAME).get().firstOrNull()
+                }.getOrNull()
+            }
+            if (work == null) {
+                delay(900)
+                continue
+            }
+            modelDownloadProgress = work.progress.getInt(ModelDownloadWorker.KEY_PROGRESS, modelDownloadProgress)
+            when (work.state) {
+                androidx.work.WorkInfo.State.SUCCEEDED -> {
+                    modelDownloadRequested = false
+                    modelStatus = try {
+                        LocalLlmRuntime.initialize(context)
+                        "تم تنزيل Qwen وتشغيله محلياً بنجاح"
+                    } catch (error: Exception) {
+                        "اكتمل التنزيل لكن تعذر تشغيل النموذج: ${error.message ?: "خطأ"}"
+                    }
+                    break
+                }
+                androidx.work.WorkInfo.State.FAILED -> {
+                    modelDownloadRequested = false
+                    modelStatus = work.outputData.getString(ModelDownloadWorker.KEY_ERROR)
+                        ?: "تعذر تنزيل النموذج؛ يمكنك إعادة المحاولة وسيُستكمل الجزء المحفوظ"
+                    break
+                }
+                androidx.work.WorkInfo.State.CANCELLED -> {
+                    modelDownloadRequested = false
+                    modelStatus = "أُلغي تنزيل النموذج؛ الجزء المكتمل محفوظ لإعادة الاستكمال"
+                    break
+                }
+                else -> {
+                    modelStatus = "تنزيل Qwen3 المحلي: $modelDownloadProgress% — يمكن متابعة العمل داخل التطبيق"
+                    delay(900)
+                }
+            }
         }
     }
 
@@ -325,6 +379,31 @@ private fun VipBuilderScreen(){
                     Text(bodyTeamLiveReport, color = Color.White, fontSize = 11.sp)
                     if (aiAdvice.isNotBlank()) Text("مراجعة النموذج المحلي:\n$aiAdvice", color = Color.White, fontSize = 11.sp)
                     Text("المساعدون المتخصصون: القياس والملاءمة • القماش والبطانة • الحركة والتتبع • الاختبار والجودة", color = Soft, fontSize = 11.sp)
+                    if (!LocalLlmRuntime.isModelDownloaded(context)) {
+                        Text("تنزيل اختياري لمرة واحدة: Qwen3 المحلي بحجم يقارب 614 ميغابايت. يدعم الاستكمال بعد انقطاع الاتصال.", color = Soft, fontSize = 11.sp)
+                        Button(
+                            onClick = {
+                                val constraints = Constraints.Builder()
+                                    .setRequiredNetworkType(NetworkType.CONNECTED)
+                                    .build()
+                                val request = OneTimeWorkRequestBuilder<ModelDownloadWorker>()
+                                    .setConstraints(constraints)
+                                    .build()
+                                WorkManager.getInstance(context).enqueueUniqueWork(
+                                    ModelDownloadWorker.UNIQUE_WORK_NAME,
+                                    ExistingWorkPolicy.KEEP,
+                                    request
+                                )
+                                modelDownloadProgress = LocalLlmRuntime.partialDownloadBytes(context)
+                                    .let { ((it * 100L) / 613722264L).toInt().coerceIn(0, 99) }
+                                modelDownloadRequested = true
+                            },
+                            enabled = !modelDownloadRequested,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (modelDownloadRequested) "تنزيل النموذج: $modelDownloadProgress%" else "تنزيل الذكاء المحلي مرة واحدة")
+                        }
+                    }
                 }
             }
         }
