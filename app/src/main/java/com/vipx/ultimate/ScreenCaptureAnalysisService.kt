@@ -154,7 +154,7 @@ internal class ScreenCaptureAnalysisService : Service() {
                 context = applicationContext,
                 onFrame = { frame ->
                     val mesh = frame?.takeIf { it.hasReliablePose() }?.let { PoseGarmentRig.build(it) }
-                    val rig3D = frame?.let { MediaPipeWorldRigAdapter.from(it) }
+                    val rig3D = frame?.takeIf { it.hasReliablePose() }?.let { MediaPipeWorldRigAdapter.from(it) }
                     val freshVertices = mesh?.takeIf { it.valid }?.vertices
                         ?.flatMap { listOf(it.x, it.y) }?.toFloatArray()
                     val freshContour = mesh?.takeIf { it.valid }?.torsoContour
