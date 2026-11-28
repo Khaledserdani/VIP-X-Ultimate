@@ -15,6 +15,21 @@ class WorldSkeleton3DTest {
         assertTrue(mesh.vertices.map { it.z }.distinct().size > 2)
     }
 
+    @Test fun uprightTorsoUsesHorizontalWidthAndFrontBackDepthAxes() {
+        val mesh = BodyVolumeMeshBuilder3D.buildTorso(
+            listOf(
+                TorsoCrossSection3D(Vec3(0.0, -0.3, 0.0), 0.20, 0.08),
+                TorsoCrossSection3D(Vec3(0.0, 0.3, 0.0), 0.20, 0.08)
+            ),
+            radialSegments = 24
+        )!!
+        val ring = mesh.vertices.take(24)
+        val widthX = ring.maxOf { it.x } - ring.minOf { it.x }
+        val depthZ = ring.maxOf { it.z } - ring.minOf { it.z }
+        assertEquals(0.40, widthX, 0.015)
+        assertEquals(0.16, depthZ, 0.015)
+    }
+
     @Test fun jointShellIsAValidClosedThreeDimensionalVolume() {
         val mesh = BodyVolumeMeshBuilder3D.buildSphere(
             Vec3(0.1, 0.2, -0.1), 0.08, "elbow-shell", 8, 12
