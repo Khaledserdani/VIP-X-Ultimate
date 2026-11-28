@@ -52,11 +52,48 @@ internal fun LiveGarmentPreview(vertices: FloatArray?, colorHex: String, style: 
             SheerGarmentStyle.CHIFFON_OVERLAY -> .16f
             SheerGarmentStyle.ORGANZA_LAYER -> .20f
         }
-        for (step in 1..4) {
-            val t = step / 5f
-            val left = Offset(p(0).x + (p(8).x - p(0).x) * t, p(0).y + (p(8).y - p(0).y) * t)
-            val right = Offset(p(1).x + (p(9).x - p(1).x) * t, p(1).y + (p(9).y - p(1).y) * t)
-            drawLine(Color.White.copy(alpha = alpha), left, right, strokeWidth = 1.dp.toPx())
+        clipPath(torso) {
+            when (style) {
+                SheerGarmentStyle.CHIFFON_OVERLAY, SheerGarmentStyle.ORGANZA_LAYER -> {
+                    for (fold in 1..8) {
+                        val t = fold / 9f
+                        val path = Path().apply {
+                            moveTo(p(0).x + (p(1).x - p(0).x) * t, p(0).y)
+                            cubicTo(
+                                p(0).x + size.width * .10f, p(0).y + size.height * .24f,
+                                p(1).x - size.width * .10f, p(7).y - size.height * .06f,
+                                p(8).x + (p(9).x - p(8).x) * t, p(8).y
+                            )
+                        }
+                        drawPath(path, Color.Black.copy(alpha = .10f), style = Stroke(width = 2.dp.toPx()))
+                        drawPath(path, Color.White.copy(alpha = alpha), style = Stroke(width = 1.dp.toPx()))
+                    }
+                }
+                SheerGarmentStyle.LACE_OVERLAY -> {
+                    for (row in 0..10) {
+                        val t = row / 11f
+                        val y = p(0).y + (p(8).y - p(0).y) * t
+                        for (col in 0..12) {
+                            val x = p(0).x + (p(1).x - p(0).x) * (col / 13f)
+                            drawCircle(Color.White.copy(alpha = alpha), radius = 1.4.dp.toPx(), center = Offset(x, y))
+                        }
+                    }
+                    for (row in 0..8) {
+                        val t = row / 9f
+                        val y = p(0).y + (p(8).y - p(0).y) * t
+                        drawLine(Color.White.copy(alpha = alpha * .8f), Offset(p(0).x, y), Offset(p(1).x, y), 1.dp.toPx())
+                    }
+                }
+                SheerGarmentStyle.TULLE_LAYERED, SheerGarmentStyle.MESH_PANEL -> {
+                    val step = 9.dp.toPx()
+                    var offset = -size.width
+                    while (offset < size.width * 2f) {
+                        drawLine(Color.White.copy(alpha = alpha), Offset(p(0).x + offset, p(0).y), Offset(p(0).x + offset + size.width, p(8).y), 1.dp.toPx())
+                        drawLine(Color.Black.copy(alpha = .08f), Offset(p(0).x + offset + size.width, p(0).y), Offset(p(0).x + offset, p(8).y), 1.dp.toPx())
+                        offset += step
+                    }
+                }
+            }
         }
     }
 }
