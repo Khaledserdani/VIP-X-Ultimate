@@ -37,7 +37,7 @@ import androidx.core.content.ContextCompat
  * This panel never attempts to start capture invisibly or reuse an old grant.
  */
 @Composable
-internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selectedGarmentStyle: SheerGarmentStyle, garmentEnabled: Boolean, autoStartRequest: Int) {
+internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selectedGarmentStyle: SheerGarmentStyle, garmentEnabled: Boolean, autoStartRequest: Int, onBodyAnalysis: (String) -> Unit) {
     val context = LocalContext.current
     val activity = context as? ComponentActivity
     var running by remember { mutableStateOf(false) }
@@ -48,6 +48,7 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
     var garmentLegs by remember { mutableStateOf<List<FloatArray>>(emptyList()) }
     var garment3DVertices by remember { mutableStateOf<FloatArray?>(null) }
     var garment3DTriangles by remember { mutableStateOf<IntArray?>(null) }
+    var bodyTeamReport by remember { mutableStateOf("") }
 
     val consentLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -112,6 +113,8 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
                 garmentLegs = serializedLegs?.mapNotNull { it as? FloatArray } ?: emptyList()
                 garment3DVertices = intent.getFloatArrayExtra(ScreenCaptureAnalysisService.EXTRA_3D_VERTICES)
                 garment3DTriangles = intent.getIntArrayExtra(ScreenCaptureAnalysisService.EXTRA_3D_TRIANGLES)
+                bodyTeamReport = intent.getStringExtra(ScreenCaptureAnalysisService.EXTRA_BODY_TEAM_REPORT).orEmpty()
+                if (bodyTeamReport.isNotBlank()) onBodyAnalysis(bodyTeamReport)
                 if (status.contains("إيقاف") || status.contains("أوقف") || status.contains("توقف") || status.contains("ألغى") || status.contains("تعذر")) {
                     running = false
                 }
@@ -174,6 +177,7 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
                 Text("إيقاف تحليل الشاشة فوراً")
             }
             Text(status, color = Color.White)
+            if (bodyTeamReport.isNotBlank()) Text(bodyTeamReport, color = Color.White)
             if (detected && garmentEnabled) {
                 Text("تم تتبع الجسم • القالب يبقى ثابتاً عند تعذر تحديث نقاط الجسم", color = Color(0xFF43E0C6))
                 Text("الملابس الافتراضية تتبع الجسم • الطبقة العائمة تعمل فوق التطبيقات", color = Color.White)
