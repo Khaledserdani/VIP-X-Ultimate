@@ -221,13 +221,20 @@ internal object PoseGarmentRig {
         val maskHeight = (silhouette.bottom - silhouette.top + 1).toFloat() / silhouette.maskHeight
         if (maskHeight <= 0f) return emptyList()
         val count = silhouette.rowLeftEdges.size
+        var missingRun = 0
+        var maxMissingRun = 0
         repeat(48) { index ->
             val t = index / 47f
             val y = top + (bottom - top) * t
             val maskIndex = (((y - maskTop) / maskHeight) * (count - 1)).toInt().coerceIn(0, count - 1)
             val maskLeft = silhouette.rowLeftEdges[maskIndex]
             val maskRight = silhouette.rowRightEdges[maskIndex]
-            if (!maskLeft.isFinite() || !maskRight.isFinite() || maskRight <= maskLeft) return@repeat
+            if (!maskLeft.isFinite() || !maskRight.isFinite() || maskRight <= maskLeft) {
+                missingRun++
+                maxMissingRun = maxOf(maxMissingRun, missingRun)
+                if (missingRun > 3) return emptyList()
+                return@repeat
+            }
             val center = shoulderCenterX + (hipCenterX - shoulderCenterX) * t
             // Keep a minimum search corridor for near-profile poses; the
             // segmentation edges still determine the actual garment boundary.
@@ -237,11 +244,18 @@ internal object PoseGarmentRig {
             )
             val contourLeft = maxOf(maskLeft, center - halfWidth).coerceIn(0f, 1f)
             val contourRight = minOf(maskRight, center + halfWidth).coerceIn(0f, 1f)
-            if (contourRight - contourLeft < 0.008f) return@repeat
+            if (contourRight - contourLeft < 0.008f) {
+                missingRun++
+                maxMissingRun = maxOf(maxMissingRun, missingRun)
+                if (missingRun > 3) return emptyList()
+                return@repeat
+            }
+            missingRun = 0
             left += GarmentOverlayVertex(contourLeft, y)
             right += GarmentOverlayVertex(contourRight, y)
         }
-        if (left.size < 12 || right.size != left.size) return emptyList()
+        // Never bridge a long invisible section with a straight invented edge.
+        if (maxMissingRun > 3 || left.size < 42 || right.size != left.size) return emptyList()
         return left + right.asReversed()
     }
 
