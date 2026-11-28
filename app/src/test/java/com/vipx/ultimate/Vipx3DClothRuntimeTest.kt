@@ -30,7 +30,7 @@ class Vipx3DClothRuntimeTest {
     @Test fun createsTwoSeparateThreeDimensionalClothPanels() {
         val runtime = Vipx3DClothRuntime(rows = 10, columns = 12)
         val panels = runtime.update(rig(100_000_000L))
-        assertEquals(2, panels.size)
+        assertEquals(10, panels.size)
         assertEquals("garment-cloth-front", panels[0].sourceBone)
         assertEquals("garment-cloth-back", panels[1].sourceBone)
         assertTrue(panels.all { it.validate().isEmpty() })
@@ -38,11 +38,32 @@ class Vipx3DClothRuntimeTest {
         assertEquals(198, panels[0].triangles.size)
     }
 
+    @Test fun createsIndependentWrappedClothForBothArmsAndBothLegs() {
+        val runtime = Vipx3DClothRuntime(rows = 8, columns = 12)
+        val meshes = runtime.update(rig(100_000_000L))
+        val limbMeshes = meshes.filter { it.sourceBone.startsWith("garment-cloth-") &&
+            it.sourceBone !in setOf("garment-cloth-front", "garment-cloth-back") }
+        assertEquals(8, limbMeshes.size)
+        val expected = setOf(
+            "garment-cloth-leftUpperArm", "garment-cloth-leftForearm",
+            "garment-cloth-rightUpperArm", "garment-cloth-rightForearm",
+            "garment-cloth-leftThigh", "garment-cloth-leftCalf",
+            "garment-cloth-rightThigh", "garment-cloth-rightCalf"
+        )
+        assertEquals(expected, limbMeshes.map { it.sourceBone }.toSet())
+        limbMeshes.forEach { mesh ->
+            assertTrue(mesh.validate().isEmpty())
+            assertEquals(8 * 12, mesh.vertices.size)
+            assertEquals(7 * 12 * 2, mesh.triangles.size)
+            assertTrue(mesh.vertices.map { it.z }.distinct().size > 2)
+        }
+    }
+
     @Test fun preservesClothStateAcrossTrackedFramesAndFollowsBodyMotion() {
         val runtime = Vipx3DClothRuntime()
         val first = runtime.update(rig(100_000_000L))
         val second = runtime.update(rig(133_000_000L, shiftX = 0.08))
-        assertEquals(2, second.size)
+        assertEquals(10, second.size)
         assertTrue(second.all { it.validate().isEmpty() })
         assertNotEquals(first[0].vertices[0].x, second[0].vertices[0].x, 1e-6)
         assertTrue(second.flatMap { it.vertices }.all { it.isFinite() })
