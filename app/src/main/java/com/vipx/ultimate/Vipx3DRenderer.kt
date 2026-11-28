@@ -1,5 +1,6 @@
 package com.vipx.ultimate
 
+import android.graphics.Color as AndroidColor
 import android.opengl.GLES30
 import android.opengl.GLSurfaceView
 import android.opengl.Matrix
@@ -26,9 +27,23 @@ internal class Vipx3DRenderer : GLSurfaceView.Renderer {
     private var normalLocation = -1
     private var mvpLocation = -1
     private var colorLocation = -1
+    private var styleLocation = -1
     private val projection = FloatArray(16)
     private val view = FloatArray(16)
     private val mvp = FloatArray(16)
+    @Volatile private var garmentColor = floatArrayOf(1f, 1f, 1f, 0.94f)
+    @Volatile private var fabricStyle = SheerGarmentStyle.CHIFFON_OVERLAY
+
+    fun setAppearance(colorHex: String, style: SheerGarmentStyle) {
+        val parsed = runCatching { AndroidColor.parseColor(colorHex) }.getOrDefault(AndroidColor.WHITE)
+        garmentColor = floatArrayOf(
+            AndroidColor.red(parsed) / 255f,
+            AndroidColor.green(parsed) / 255f,
+            AndroidColor.blue(parsed) / 255f,
+            0.94f
+        )
+        fabricStyle = style
+    }
 
     fun submitScene(meshes: List<TriangleMesh3D>) {
         require(meshes.all { it.validate().isEmpty() })
@@ -48,6 +63,7 @@ internal class Vipx3DRenderer : GLSurfaceView.Renderer {
         normalLocation = GLES30.glGetAttribLocation(program, "aNormal")
         mvpLocation = GLES30.glGetUniformLocation(program, "uMvp")
         colorLocation = GLES30.glGetUniformLocation(program, "uColor")
+        styleLocation = GLES30.glGetUniformLocation(program, "uStyle")
         rebuildGpuMeshes()
     }
 
@@ -64,7 +80,9 @@ internal class Vipx3DRenderer : GLSurfaceView.Renderer {
         GLES30.glUseProgram(program)
         Matrix.multiplyMM(mvp, 0, projection, 0, view, 0)
         GLES30.glUniformMatrix4fv(mvpLocation, 1, false, mvp, 0)
-        gpuMeshes.forEachIndexed { index, mesh ->
+        val shade = garmentColor.copyOf()
+        val styleCode = fabricStyle.ordinal
+        gpuMeshes.forEach { mesh ->
             mesh.positions.position(0)
             mesh.normals.position(0)
             mesh.indices.position(0)
@@ -72,9 +90,8 @@ internal class Vipx3DRenderer : GLSurfaceView.Renderer {
             GLES30.glVertexAttribPointer(positionLocation, 3, GLES30.GL_FLOAT, false, 0, mesh.positions)
             GLES30.glEnableVertexAttribArray(normalLocation)
             GLES30.glVertexAttribPointer(normalLocation, 3, GLES30.GL_FLOAT, false, 0, mesh.normals)
-            val shade = if (index % 2 == 0) floatArrayOf(0.24f, 0.58f, 0.92f, 0.92f)
-                else floatArrayOf(0.18f, 0.72f, 0.58f, 0.92f)
             GLES30.glUniform4fv(colorLocation, 1, shade, 0)
+            GLES30.glUniform1i(styleLocation, styleCode)
             GLES30.glDrawElements(GLES30.GL_TRIANGLES, mesh.indexCount, GLES30.GL_UNSIGNED_SHORT, mesh.indices)
             GLES30.glDisableVertexAttribArray(positionLocation)
             GLES30.glDisableVertexAttribArray(normalLocation)
@@ -186,10 +203,21 @@ internal class Vipx3DRenderer : GLSurfaceView.Renderer {
             #version 300 es
             precision mediump float;
             uniform vec4 uColor;
+            uniform int uStyle;
             in float vLight;
             out vec4 outColor;
             void main() {
-                outColor = vec4(uColor.rgb * vLight, uColor.a);
+                vec2 cell = gl_FragCoord.xy * 0.075;
+                float weave = 0.0;
+                if (uStyle == 1 || uStyle == 4) {
+                    weave = step(0.82, fract(cell.x + cell.y)) * 0.10;
+                } else if (uStyle == 2) {
+                    weave = step(0.88, fract(cell.x * 0.5)) * step(0.88, fract(cell.y * 0.5)) * 0.18;
+                } else if (uStyle == 3) {
+                    weave = step(0.90, fract(cell.x)) * 0.08;
+                }
+                vec3 fabric = uColor.rgb * (1.0 - weave) + vec3(1.0) * weave;
+                outColor = vec4(fabric * vLight, uColor.a);
             }
         """
     }
