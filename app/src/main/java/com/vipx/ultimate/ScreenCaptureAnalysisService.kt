@@ -75,6 +75,7 @@ internal class ScreenCaptureAnalysisService : Service() {
     private var overlayColorHex = "#FFFFFF"
     private var overlayStyle = SheerGarmentStyle.CHIFFON_OVERLAY
     private val previewClothRuntime = Vipx3DClothRuntime(rows = 8, columns = 10)
+    private val previewMotionTracker = PoseMotionEventTracker()
 
     private val projectionCallback = object : MediaProjection.Callback() {
         override fun onStop() {
@@ -157,6 +158,7 @@ internal class ScreenCaptureAnalysisService : Service() {
             var lastGarmentLegs: List<FloatArray> = emptyList()
             var lastGarmentLegsObservedAtMs = 0L
             var lastGarmentObservedAtMs = 0L
+            val motionTracker = PoseMotionEventTracker()
             val maxOverlayPredictionAgeMs = 350L
             // Reuse the exact same on-device pose engine as the live camera path.
             processor = LiveFrameProcessor(
@@ -164,6 +166,7 @@ internal class ScreenCaptureAnalysisService : Service() {
                 onFrame = { frame ->
                     val mesh = frame?.takeIf { it.hasReliablePose() }?.let { PoseGarmentRig.build(it) }
                     val rig3D = frame?.takeIf { it.hasReliablePose() }?.let { MediaPipeWorldRigAdapter.from(it) }
+                    val motion = rig3D?.let { motionTracker.update(it) }
                     val freshVertices = mesh?.takeIf { it.valid }?.vertices
                         ?.flatMap { listOf(it.x, it.y) }?.toFloatArray()
                     val freshContour = mesh?.takeIf { it.valid }?.torsoContour
@@ -205,7 +208,7 @@ internal class ScreenCaptureAnalysisService : Service() {
                     }
                     publish(
                         status = when {
-                            freshVertices != null -> "تحليل البث يعمل • القالب مثبت على نقاط الجسم"
+                            freshVertices != null -> "تحليل البث يعمل • ${motion?.arabicLabel ?: "تتبع الجسم"} • القالب مثبت على الجسم"
                             vertices != null -> "تعذر تحديث النقاط مؤقتاً • تثبيت قصير للقالب على آخر موضع موثوق"
                             else -> "تحليل البث يعمل • في انتظار ظهور منطقة جسم واضحة"
                         },
@@ -340,11 +343,13 @@ internal class ScreenCaptureAnalysisService : Service() {
         val packedPreview = synchronized(previewClothRuntime) {
             val previewMeshes = if (garmentRig3D != null) {
                 runCatching {
+                    val motion = previewMotionTracker.update(garmentRig3D)
                     Vipx3DSceneBuilder.build(garmentRig3D).garmentMeshes +
-                        previewClothRuntime.update(garmentRig3D)
+                        previewClothRuntime.update(garmentRig3D, motion.event)
                 }.getOrDefault(emptyList())
             } else {
                 previewClothRuntime.reset()
+                previewMotionTracker.reset()
                 emptyList()
             }
             Vipx3DGeometryPacker.pack(previewMeshes)
