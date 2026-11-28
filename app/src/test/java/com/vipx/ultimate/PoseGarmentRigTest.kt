@@ -16,6 +16,12 @@ class PoseGarmentRigTest {
         points[16] = BodyLandmark(16, 0.72f, 0.48f, 0f, 0.95f)
         points[23] = BodyLandmark(23, 0.43f, 0.62f, 0f, 0.99f)
         points[24] = BodyLandmark(24, 0.57f, 0.62f, 0f, 0.99f)
+        points[25] = BodyLandmark(25, 0.40f, 0.79f, 0f, 0.95f)
+        points[26] = BodyLandmark(26, 0.60f, 0.79f, 0f, 0.95f)
+        points[27] = BodyLandmark(27, 0.39f, 0.94f, 0f, 0.95f)
+        points[28] = BodyLandmark(28, 0.61f, 0.94f, 0f, 0.95f)
+        points[31] = BodyLandmark(31, 0.36f, 0.96f, 0f, 0.92f)
+        points[32] = BodyLandmark(32, 0.64f, 0.96f, 0f, 0.92f)
         return TrackedBodyFrame(100L, 1000, 1000, points, emptyList(), false)
     }
 
@@ -25,6 +31,8 @@ class PoseGarmentRigTest {
         val mesh = PoseGarmentRig.build(original)
         assertTrue(mesh.valid)
         assertEquals(13, mesh.vertices.size)
+        assertEquals(2, mesh.legContours.size)
+        assertTrue(mesh.legContours.all { it.size == 6 })
         assertEquals(listOf(0, 1, 2, 3, 4, 5, 8, 9), mesh.bodyAnchorIndices)
         assertEquals(before, original.imageLandmarks)
     }
@@ -106,6 +114,33 @@ class PoseGarmentRigTest {
         val mesh = PoseGarmentRig.build(original.copy(imageLandmarks = points, silhouette = silhouette))
         assertTrue("side-on torso should remain trackable with a valid mask", mesh.valid)
         assertTrue("mask contour should supply the visible width", mesh.torsoContour.size >= 24)
+    }
+
+    @Test fun tracksFullBodyWhenJumpingOrFallingHorizontally() {
+        val original = frame()
+        val points = original.imageLandmarks.toMutableList()
+        // Body is rotated almost horizontal in the frame, as in a sideways fall.
+        points[11] = points[11].copy(x = 0.20f, y = 0.43f)
+        points[12] = points[12].copy(x = 0.20f, y = 0.57f)
+        points[23] = points[23].copy(x = 0.78f, y = 0.43f)
+        points[24] = points[24].copy(x = 0.78f, y = 0.57f)
+        points[25] = points[25].copy(x = 0.90f, y = 0.35f)
+        points[26] = points[26].copy(x = 0.90f, y = 0.65f)
+        points[27] = points[27].copy(x = 0.98f, y = 0.30f)
+        points[28] = points[28].copy(x = 0.98f, y = 0.70f)
+        points[31] = points[31].copy(x = 1.00f, y = 0.27f)
+        points[32] = points[32].copy(x = 1.00f, y = 0.73f)
+        val mesh = PoseGarmentRig.build(original.copy(imageLandmarks = points))
+        assertTrue("horizontal fall must not be rejected by screen-Y ordering", mesh.valid)
+        assertEquals("both leg panels should remain represented", 2, mesh.legContours.size)
+    }
+
+    @Test fun tracksInvertedPoseWithoutAssumingHeadIsAbovePelvis() {
+        val original = frame()
+        val points = original.imageLandmarks.map { it.copy(y = 1f - it.y) }
+        val mesh = PoseGarmentRig.build(original.copy(imageLandmarks = points))
+        assertTrue("inverted pose should remain valid when landmarks are reliable", mesh.valid)
+        assertEquals(2, mesh.legContours.size)
     }
 
     @Test fun rejectsLowConfidenceBodyAnchors() {
