@@ -26,11 +26,11 @@ internal object MediaPipeWorldRigAdapter {
             RigDataOrigin.MONOCULAR_ESTIMATE
         )
         val indexed = (0..32).mapNotNull { i -> point(i)?.let { i to it } }.toMap()
-        fun required(i: Int) = indexed[i] ?: return null
-        val ls = required(11)
-        val rs = required(12)
-        val lh = required(23)
-        val rh = required(24)
+        fun required(i: Int): RigJoint3D? = indexed[i]
+        val ls = required(11) ?: return null
+        val rs = required(12) ?: return null
+        val lh = required(23) ?: return null
+        val rh = required(24) ?: return null
         val pelvis = midpoint("pelvis", lh, rh)
         val chest = midpoint("chest", ls, rs)
         val neck = RigJoint3D(
