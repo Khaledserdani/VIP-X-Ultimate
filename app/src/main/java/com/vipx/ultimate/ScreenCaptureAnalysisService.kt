@@ -99,11 +99,10 @@ internal class ScreenCaptureAnalysisService : Service() {
             }
             ACTION_START -> startCapture(intent, startId)
             ACTION_OVERLAY_ON -> {
-                showGarmentOverlay = true
-                getSharedPreferences(LIVE_TRYON_PREFS, MODE_PRIVATE).edit().putBoolean(PREF_OVERLAY_ENABLED, true).apply()
-                overlayColorHex = intent.getStringExtra(EXTRA_GARMENT_COLOR) ?: overlayColorHex
-                overlayStyle = runCatching { SheerGarmentStyle.valueOf(intent.getStringExtra(EXTRA_GARMENT_STYLE) ?: overlayStyle.name) }.getOrDefault(overlayStyle)
-                attachGarmentOverlay()
+                // Screen-source pixels must remain untouched. This service is analysis-only.
+                showGarmentOverlay = false
+                getSharedPreferences(LIVE_TRYON_PREFS, MODE_PRIVATE).edit().putBoolean(PREF_OVERLAY_ENABLED, false).apply()
+                detachGarmentOverlay()
             }
             ACTION_OVERLAY_OFF -> {
                 showGarmentOverlay = false
@@ -145,7 +144,8 @@ internal class ScreenCaptureAnalysisService : Service() {
             return
         }
 
-        showGarmentOverlay = intent.getBooleanExtra(EXTRA_SHOW_OVERLAY, false)
+        // Never draw clothing, skeletons, contours, or other graphics over captured screen content.
+        showGarmentOverlay = false
         overlayColorHex = intent.getStringExtra(EXTRA_GARMENT_COLOR) ?: "#FFFFFF"
         overlayStyle = runCatching { SheerGarmentStyle.valueOf(intent.getStringExtra(EXTRA_GARMENT_STYLE) ?: SheerGarmentStyle.CHIFFON_OVERLAY.name) }.getOrDefault(SheerGarmentStyle.CHIFFON_OVERLAY)
 
