@@ -665,6 +665,7 @@ private fun GarmentShapePreview(style: SheerGarmentStyle, color: Color) {
             SheerGarmentStyle.LACE_OVERLAY -> size.width * 0.31f
             SheerGarmentStyle.ORGANZA_LAYER -> size.width * 0.34f
             SheerGarmentStyle.MESH_PANEL -> size.width * 0.32f
+            SheerGarmentStyle.OPAQUE_SWIMWEAR -> size.width * 0.34f
         }
         val path = androidx.compose.ui.graphics.Path().apply {
             moveTo(cx - shoulder, top + 8f)
