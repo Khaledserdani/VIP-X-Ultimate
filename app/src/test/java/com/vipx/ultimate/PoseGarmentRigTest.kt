@@ -89,6 +89,25 @@ class PoseGarmentRigTest {
         assertEquals(13, mesh.vertices.size)
     }
 
+    @Test fun keepsTorsoVisibleInNearProfileTurnWhenMaskIsAvailable() {
+        val original = frame()
+        val points = original.imageLandmarks.toMutableList()
+        // Near-profile projection: left/right shoulder and hip X values almost overlap.
+        points[11] = points[11].copy(x = 0.496f, y = 0.20f)
+        points[12] = points[12].copy(x = 0.504f, y = 0.21f)
+        points[23] = points[23].copy(x = 0.497f, y = 0.62f)
+        points[24] = points[24].copy(x = 0.505f, y = 0.63f)
+        val width = 100
+        val height = 100
+        val mask = FloatArray(width * height)
+        for (y in 10 until 90) for (x in 43..57) mask[y * width + x] = 0.95f
+        val silhouette = PersonSilhouette.fromConfidenceMask(width, height, mask)
+        assertNotNull(silhouette)
+        val mesh = PoseGarmentRig.build(original.copy(imageLandmarks = points, silhouette = silhouette))
+        assertTrue("side-on torso should remain trackable with a valid mask", mesh.valid)
+        assertTrue("mask contour should supply the visible width", mesh.torsoContour.size >= 24)
+    }
+
     @Test fun rejectsLowConfidenceBodyAnchors() {
         val original = frame()
         val points = original.imageLandmarks.toMutableList()
