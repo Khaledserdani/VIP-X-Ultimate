@@ -19,7 +19,7 @@ internal data class PersonSilhouette(
 ) {
     val valid: Boolean get() = right > left && bottom > top &&
         foregroundRatio in 0.015f..0.92f && rowWidths.size >= 12 &&
-        rowLeftEdges.size == rowRightEdges.size && rowLeftEdges.size >= 24
+        rowLeftEdges.size == rowRightEdges.size && rowLeftEdges.size >= 48
 
     companion object {
         fun fromConfidenceMask(width: Int, height: Int, confidence: FloatArray): PersonSilhouette? {
@@ -38,10 +38,10 @@ internal data class PersonSilhouette(
             val boxWidth=(right-left+1).toFloat()
             val boxHeight=(bottom-top+1).toFloat()
             val rows=ArrayList<Float>(32)
-            val leftEdges=ArrayList<Float>(48)
-            val rightEdges=ArrayList<Float>(48)
-            for (band in 0 until 48) {
-                val y=(top + ((band+0.5f)/48f*boxHeight).toInt()).coerceIn(top,bottom)
+            val leftEdges=ArrayList<Float>(96)
+            val rightEdges=ArrayList<Float>(96)
+            for (band in 0 until 96) {
+                val y=(top + ((band+0.5f)/96f*boxHeight).toInt()).coerceIn(top,bottom)
                 var rowLeft=width; var rowRight=-1
                 for (x in left..right) if (confidence[y*width+x] >= minConfidence) {
                     rowLeft=minOf(rowLeft,x); rowRight=maxOf(rowRight,x)
