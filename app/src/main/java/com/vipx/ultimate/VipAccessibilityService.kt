@@ -58,7 +58,23 @@ class VipAccessibilityService : AccessibilityService() {
             setTextColor(android.graphics.Color.WHITE); setPadding(28, 18, 28, 18)
             setBackgroundColor(android.graphics.Color.rgb(18, 91, 86)); elevation = 12f
             setOnClickListener {
-                startActivity(Intent(this@VipAccessibilityService, CloudAssistantActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                val state = getSharedPreferences("vipx_live_tryon_state", MODE_PRIVATE)
+                val captureActive = state.getBoolean("screen_capture_active", false)
+                if (!captureActive) {
+                    // Android requires an Activity to request MediaProjection consent.
+                    startActivity(Intent(this@VipAccessibilityService, MainActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                } else {
+                    val enabled = !state.getBoolean("garment_overlay_enabled", true)
+                    state.edit().putBoolean("garment_overlay_enabled", enabled).apply()
+                    val action = if (enabled) ScreenCaptureAnalysisService.ACTION_OVERLAY_ON
+                        else ScreenCaptureAnalysisService.ACTION_OVERLAY_OFF
+                    val control = Intent(this@VipAccessibilityService, ScreenCaptureAnalysisService::class.java).apply {
+                        this.action = action
+                    }
+                    runCatching { startService(control) }
+                    text = if (enabled) "VIP X • اللباس يعمل" else "VIP X • اللباس متوقف"
+                }
             }
         }
         val params = WindowManager.LayoutParams(
