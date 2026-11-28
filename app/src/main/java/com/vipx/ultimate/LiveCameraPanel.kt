@@ -21,6 +21,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,7 +43,8 @@ import java.util.concurrent.Executors
 internal fun LiveCameraPanel(
     garmentEnabled: Boolean,
     garmentColorHex: String,
-    garmentStyle: SheerGarmentStyle
+    garmentStyle: SheerGarmentStyle,
+    autoStartRequest: Int
 ) {
     val context = LocalContext.current
     val activity = context as? ComponentActivity
@@ -59,6 +61,17 @@ internal fun LiveCameraPanel(
     ) { granted ->
         permissionGranted = granted
         if (granted) running = true else status = "لم تمنح إذن الكاميرا."
+    }
+
+    LaunchedEffect(autoStartRequest) {
+        if (autoStartRequest > 0 && !running) {
+            if (!permissionGranted) {
+                status = "نطلب إذن الكاميرا من Android لبدء التجربة"
+                permissionRequest.launch(Manifest.permission.CAMERA)
+            } else {
+                running = true
+            }
+        }
     }
 
     Card(
