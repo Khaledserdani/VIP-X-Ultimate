@@ -358,7 +358,7 @@ internal object VideoPoseAnalyzer {
                         val motionState = rig?.let { motionEventTracker.update(it) }
                         if (rig != null && motionState != null) {
                             latestBodyTeamReport = BodyAwareGarmentTeam.analyze(frame, rig, garmentStyle, motionState)
-                                .joinToString("\\n") { (role, report) -> "$role: $report" }
+                                .joinToString("\n") { (role, report) -> "$role: $report" }
                         }
                         val motion = PoseMotionAnalyzer.analyze(frame)
                         if (motion != null) {
