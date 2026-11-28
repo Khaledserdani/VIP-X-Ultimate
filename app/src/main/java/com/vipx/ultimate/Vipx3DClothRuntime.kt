@@ -3,10 +3,10 @@ package com.vipx.ultimate
 import kotlin.math.abs
 
 /**
- * Stateful front/back torso fabric panels. The mesh follows the tracked rig,
- * while the free interior vertices are simulated in XYZ; top and side seams
- * remain attached to the body. This is a prototype garment panel, not a full
- * pattern-cut clothing system.
+ * Stateful 3D garment cloth for torso, sleeves and trouser legs.
+ * Panels follow tracked joints while interior vertices are simulated in XYZ;
+ * torso hems and limb ends remain attached to the rig. This is still a
+ * procedural drape prototype, not a final pattern-cut clothing system.
  */
 internal class Vipx3DClothRuntime(
     private val rows: Int = 12,
@@ -178,6 +178,7 @@ internal class Vipx3DClothRuntime(
             }
             if (c + 2 < columns) add(i, i + 2, 1e-7)
             else if (wrapColumns && c == columns - 2) add(i, r * columns, 1e-7)
+            else if (wrapColumns && c == columns - 1) add(i, r * columns + 1, 1e-7)
             if (r + 2 < rows) add(i, i + 2 * columns, 1e-7)
         }
         return result
