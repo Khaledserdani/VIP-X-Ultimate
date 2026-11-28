@@ -208,7 +208,7 @@ private fun VipBuilderScreen(){
                             }) { Text("+$level") }
                         }
                     }
-                    Text("المستوى الحالي: +$selectedAgeLevel • لكل مستوى مجموعة تصاميم مناسبة، مع ثبات التغطية.", color = Soft, fontSize = 11.sp)
+                    Text("المستوى الحالي: +$selectedAgeLevel • لا تُضاف طبقة تغطية مصطنعة فوق الفيديو الأصلي؛ يظهر المصدر كما التقطه الهاتف.", color = Soft, fontSize = 11.sp)
                 }
             }
 
