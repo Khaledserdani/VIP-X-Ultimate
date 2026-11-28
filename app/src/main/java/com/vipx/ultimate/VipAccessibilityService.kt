@@ -59,7 +59,12 @@ class VipAccessibilityService : AccessibilityService() {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
-        ).apply { gravity = Gravity.TOP or Gravity.START; x = 24; y = 280 }
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            val position = getSharedPreferences("vipx_bubble_position", MODE_PRIVATE)
+            x = position.getInt("x", 24).coerceAtLeast(0)
+            y = position.getInt("y", 280).coerceAtLeast(0)
+        }
         var downX = 0f
         var downY = 0f
         var originX = 0
@@ -87,7 +92,12 @@ class VipAccessibilityService : AccessibilityService() {
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (!dragged) view.performClick()
+                    if (dragged) {
+                        getSharedPreferences("vipx_bubble_position", MODE_PRIVATE).edit()
+                            .putInt("x", params.x).putInt("y", params.y).apply()
+                    } else {
+                        view.performClick()
+                    }
                     true
                 }
                 MotionEvent.ACTION_CANCEL -> true
