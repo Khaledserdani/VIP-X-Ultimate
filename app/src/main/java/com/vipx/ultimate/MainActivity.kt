@@ -38,6 +38,13 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
+import androidx.work.Constraints
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import java.util.concurrent.TimeUnit
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -137,37 +144,37 @@ private fun VipBuilderScreen(loadApps:()->List<InstalledApp>){
     var modelDownloading by remember { mutableStateOf(false) }
     var modelProgress by remember { mutableIntStateOf(0) }
     var modelReady by remember { mutableStateOf(LocalLlmRuntime.isReady()) }
+    var modelInitializationAttempted by remember { mutableStateOf(false) }
     var modelStatus by remember { mutableStateOf("") }
     var selectedGarmentColorHex by remember { mutableStateOf("#FFFFFF") }
     var selectedGarmentStyle by remember { mutableStateOf(SheerGarmentStyle.CHIFFON_OVERLAY) }
+    var garmentEnabled by remember { mutableStateOf(false) }
 
     fun startLocalModelSetup() {
         if (modelDownloading || modelReady) return
         context.getSharedPreferences("vipx_model_setup", Context.MODE_PRIVATE)
             .edit().putBoolean("first_prompt_shown", true).apply()
         showModelPrompt = false
+        modelInitializationAttempted = false
         modelDownloading = true
-        modelStatus = "جارٍ تجهيز الذكاء المحلي..."
-        scope.launch {
-            try {
-                LocalLlmRuntime.downloadModel(context) { modelProgress = it }
-                modelStatus = "تم التحقق من النموذج؛ جارٍ تشغيله لأول مرة..."
-                LocalLlmRuntime.initialize(context)
-                modelReady = true
-                modelStatus = "الذكاء المحلي جاهز ويعمل دون إنترنت"
-            } catch (error: Exception) {
-                modelStatus = "تعذر تجهيز الذكاء المحلي: " + (error.message ?: "خطأ غير معروف")
-            } finally {
-                modelDownloading = false
-            }
-        }
+        modelStatus = "جارٍ حفظ مهمة تنزيل الذكاء المحلي في الخلفية..."
+        val request = OneTimeWorkRequestBuilder<ModelDownloadWorker>()
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setBackoffCriteria(androidx.work.BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            ModelDownloadWorker.UNIQUE_WORK_NAME,
+            ExistingWorkPolicy.KEEP,
+            request
+        )
     }
 
     LaunchedEffect(Unit) {
         apps = withContext(Dispatchers.IO) { loadApps() }
         status = "تم العثور على ${apps.size} تطبيقاً"
         if (LocalLlmRuntime.isModelDownloaded(context)) {
-            modelStatus = "النموذج موجود؛ جارٍ تهيئته..."
+            modelInitializationAttempted = true
+            modelStatus = "النموذج محفوظ؛ جارٍ تهيئته..."
             try {
                 LocalLlmRuntime.initialize(context)
                 modelReady = true
@@ -179,7 +186,60 @@ private fun VipBuilderScreen(loadApps:()->List<InstalledApp>){
                 .getBoolean("first_prompt_shown", false)) {
             showModelPrompt = true
         }
+
+        val workManager = WorkManager.getInstance(context)
+        while (true) {
+            val work = withContext(Dispatchers.IO) {
+                runCatching {
+                    val infos = workManager.getWorkInfosForUniqueWork(ModelDownloadWorker.UNIQUE_WORK_NAME).get()
+                    infos.lastOrNull { info ->
+                        info.state == androidx.work.WorkInfo.State.ENQUEUED ||
+                        info.state == androidx.work.WorkInfo.State.BLOCKED ||
+                        info.state == androidx.work.WorkInfo.State.RUNNING
+                    } ?: infos.lastOrNull()
+                }.getOrNull()
+            }
+            if (work != null) {
+                modelProgress = work.progress.getInt(ModelDownloadWorker.KEY_PROGRESS, modelProgress)
+                when (work.state) {
+                    androidx.work.WorkInfo.State.ENQUEUED,
+                    androidx.work.WorkInfo.State.BLOCKED,
+                    androidx.work.WorkInfo.State.RUNNING -> {
+                        modelDownloading = true
+                        modelStatus = if (work.state == androidx.work.WorkInfo.State.RUNNING)
+                            "تنزيل النموذج مستمر في الخلفية: $modelProgress%"
+                        else "مهمة التنزيل محفوظة وتنتظر اتصال الإنترنت."
+                    }
+                    androidx.work.WorkInfo.State.SUCCEEDED -> {
+                        modelDownloading = false
+                        modelProgress = 100
+                        if (!modelReady && !modelInitializationAttempted && LocalLlmRuntime.isModelDownloaded(context)) {
+                            modelInitializationAttempted = true
+                            modelStatus = "اكتمل التنزيل والتحقق؛ جارٍ تشغيل الذكاء المحلي..."
+                            try {
+                                LocalLlmRuntime.initialize(context)
+                                modelReady = true
+                                modelStatus = "الذكاء المحلي جاهز ومحفوظ على الهاتف ويعمل دون إنترنت"
+                            } catch (error: Exception) {
+                                modelStatus = "اكتمل التنزيل لكن تعذر تشغيل النموذج: " + (error.message ?: "خطأ")
+                            }
+                        }
+                    }
+                    androidx.work.WorkInfo.State.FAILED -> {
+                        modelDownloading = false
+                        modelStatus = work.outputData.getString(ModelDownloadWorker.KEY_ERROR)
+                            ?: "تعذر إكمال التنزيل؛ الجزء المحفوظ باقٍ ويمكن استكماله."
+                    }
+                    androidx.work.WorkInfo.State.CANCELLED -> {
+                        modelDownloading = false
+                        modelStatus = "أوقِفت مهمة التنزيل."
+                    }
+                }
+            }
+            delay(1000)
+        }
     }
+    val partialModelBytes = LocalLlmRuntime.partialDownloadBytes(context)
     val visible=remember(apps,query){apps.filter{it.name.contains(query,true)||it.packageName.contains(query,true)}}
     Surface(Modifier.fillMaxSize(),color=Navy){
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(11.dp)){
@@ -191,13 +251,29 @@ private fun VipBuilderScreen(loadApps:()->List<InstalledApp>){
                 }
                 Icon(Icons.Default.Android,null,tint=Mint,modifier=Modifier.size(34.dp))
             }
+            Text("مصادر تحليل الجسم", color = Mint, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("ابدأ باختيار صورة أو فيديو، أو فعّل تحليل الشاشة أثناء عرض بث مسموح به. لا تحتاج لاختيار لون أو لباس لبدء التحليل.", color = Soft, fontSize = 12.sp)
+            Button(
+                onClick = { garmentEnabled = !garmentEnabled },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (garmentEnabled) "إيقاف تركيب الملابس الافتراضية" else "تشغيل تركيب الملابس الافتراضية")
+            }
+            Text(
+                if (garmentEnabled) "التركيب مفعّل • يعتمد على نقاط الجسم لا على الوجه"
+                else "التركيب متوقف • يمكنك تشغيله بزر واحد للصور والفيديو والبث",
+                color = if (garmentEnabled) Mint else Soft,
+                fontSize = 12.sp
+            )
+            ImagePoseAnalysisPanel(selectedGarmentColorHex, selectedGarmentStyle, garmentEnabled)
+            VideoPoseAnalysisPanel(selectedGarmentColorHex, selectedGarmentStyle, garmentEnabled)
+            ScreenContentAnalysisPanel(selectedGarmentColorHex, selectedGarmentStyle, garmentEnabled)
+            LiveCameraPanel(garmentEnabled, selectedGarmentColorHex, selectedGarmentStyle)
             SheerGarmentPicker(onConfirm = { garmentName, colorName, colorHex, style ->
                 selectedGarmentColorHex = colorHex
                 selectedGarmentStyle = style
-                status = "تم اعتماد $garmentName باللون $colorName كاختيار للمعاينة"
+                status = "تم اعتماد $garmentName باللون $colorName كإعداد اختياري للمعاينة"
             })
-            VideoPoseAnalysisPanel(selectedGarmentColorHex, selectedGarmentStyle)
-            LiveCameraPanel()
             Card(colors=CardDefaults.cardColors(containerColor=Panel),shape=RoundedCornerShape(18.dp)){
                 Column(Modifier.fillMaxWidth().padding(13.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                     Text("1 • اختر التطبيق المثبّت",color=Color.White,fontWeight=FontWeight.Bold)
@@ -222,6 +298,7 @@ private fun VipBuilderScreen(loadApps:()->List<InstalledApp>){
                             modelReady -> "جاهز • يعمل على الهاتف دون إنترنت"
                             modelDownloading -> "تنزيل وتجهيز النموذج: $modelProgress%"
                             LocalLlmRuntime.isModelDownloaded(context) -> "النموذج محفوظ • جارٍ تهيئته عند فتح التطبيق"
+                            partialModelBytes > 0L -> "تم حفظ جزء من النموذج: ${partialModelBytes / (1024L * 1024L)} ميغابايت؛ سيُستكمل من موضع التوقف."
                             else -> "نموذج Qwen3 مجاني بحجم يقارب 614 ميغابايت. يُنزّل مرة واحدة بعد موافقتك."
                         },
                         color=Soft,fontSize=11.sp
@@ -229,7 +306,11 @@ private fun VipBuilderScreen(loadApps:()->List<InstalledApp>){
                     if(modelDownloading) LinearProgressIndicator(progress=modelProgress/100f,modifier=Modifier.fillMaxWidth())
                     if(!modelReady && !modelDownloading) {
                         Button(onClick={startLocalModelSetup()},modifier=Modifier.fillMaxWidth()) {
-                            Text(if(LocalLlmRuntime.isModelDownloaded(context)) "تشغيل الذكاء المحلي" else "تنزيل وتشغيل الذكاء المحلي")
+                            Text(when {
+                                LocalLlmRuntime.isModelDownloaded(context) -> "تشغيل الذكاء المحلي"
+                                partialModelBytes > 0L -> "استكمال تنزيل الذكاء المحلي"
+                                else -> "تنزيل وتشغيل الذكاء المحلي"
+                            })
                         }
                     }
                     if(modelStatus.isNotBlank()) Text(modelStatus,color=if(modelReady) Mint else Soft,fontSize=10.sp)
