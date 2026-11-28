@@ -40,6 +40,6 @@ class Vipx3DSceneBuilderTest {
         })
         val firstLining = Vipx3DSceneBuilder.build(first).garmentMeshes.single { it.sourceBone == "lining-torso" }
         val movedLining = Vipx3DSceneBuilder.build(moved).garmentMeshes.single { it.sourceBone == "lining-torso" }
-        assertNotEquals(firstLining.vertices[0].x, movedLining.vertices[0].x, 1e-8)
+        assertNotEquals(firstLining.vertices[96].x, movedLining.vertices[96].x, 1e-8)
     }
 }
