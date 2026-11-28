@@ -129,6 +129,7 @@ class MainActivity:ComponentActivity(){
 @Composable
 private fun VipBuilderScreen(){
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val tryOnPrefs = remember { context.getSharedPreferences("vipx_tryon_controls", Context.MODE_PRIVATE) }
     var selectedGarmentColorHex by remember { mutableStateOf("#FFFFFF") }
     var selectedGarmentStyle by remember { mutableStateOf(SheerGarmentStyle.CHIFFON_OVERLAY) }
@@ -138,6 +139,7 @@ private fun VipBuilderScreen(){
     var showAdultConfirmation by remember { mutableStateOf(false) }
     var selectedGarmentName by remember { mutableStateOf("اختر تصميماً من المجموعة") }
     var modelStatus by remember { mutableStateOf("الذكاء المحلي: يتحقق من توفر النموذج على الهاتف") }
+    var aiAdvice by remember { mutableStateOf("اختر لباساً لبدء تحليل الخامة والقصّة محلياً عند توفر النموذج") }
 
     LaunchedEffect(Unit) {
         if (LocalLlmRuntime.isModelDownloaded(context)) {
@@ -213,6 +215,19 @@ private fun VipBuilderScreen(){
                 selectedGarmentColorHex = colorHex
                 selectedGarmentStyle = style
                 garmentEnabled = true
+                scope.launch {
+                    aiAdvice = if (LocalLlmRuntime.isReady()) {
+                        runCatching {
+                            LocalLlmRuntime.generate(
+                                "حلل هذا التصميم لغرض تجربة الملابس الافتراضية فقط: $garmentName. " +
+                                    "اللون: $colorName. الخامة: $style. " +
+                                    "اقترح طريقة ملاءمة القماش والبطانة المدمجة مع الحركة، واذكر أن قياسات الجسم غير متاحة إن لم تُعطَ."
+                            )
+                        }.getOrElse { "تعذر التحليل المحلي: ${it.message ?: "خطأ"}" }
+                    } else {
+                        "النموذج المحلي غير جاهز؛ تم اختيار التصميم وستعمل معاينة التتبع دون التحليل اللغوي المحلي."
+                    }
+                }
             })
 
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -231,6 +246,7 @@ private fun VipBuilderScreen(){
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("المعالجة الذكية", color = Mint, fontWeight = FontWeight.Bold)
                     Text(modelStatus, color = Soft, fontSize = 11.sp)
+                    Text(aiAdvice, color = Color.White, fontSize = 11.sp)
                     Text("المساعدون المتخصصون: القياس والملاءمة • القماش والبطانة • الحركة والتتبع • الاختبار والجودة", color = Soft, fontSize = 11.sp)
                 }
             }
