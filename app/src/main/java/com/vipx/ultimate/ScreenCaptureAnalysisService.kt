@@ -99,11 +99,10 @@ internal class ScreenCaptureAnalysisService : Service() {
             }
             ACTION_START -> startCapture(intent, startId)
             ACTION_OVERLAY_ON -> {
-                showGarmentOverlay = true
-                getSharedPreferences(LIVE_TRYON_PREFS, MODE_PRIVATE).edit().putBoolean(PREF_OVERLAY_ENABLED, true).apply()
-                overlayColorHex = intent.getStringExtra(EXTRA_GARMENT_COLOR) ?: overlayColorHex
-                overlayStyle = runCatching { SheerGarmentStyle.valueOf(intent.getStringExtra(EXTRA_GARMENT_STYLE) ?: overlayStyle.name) }.getOrDefault(overlayStyle)
-                attachGarmentOverlay()
+                // Screen-source pixels must remain untouched. This service is analysis-only.
+                showGarmentOverlay = false
+                getSharedPreferences(LIVE_TRYON_PREFS, MODE_PRIVATE).edit().putBoolean(PREF_OVERLAY_ENABLED, false).apply()
+                detachGarmentOverlay()
             }
             ACTION_OVERLAY_OFF -> {
                 showGarmentOverlay = false
@@ -145,7 +144,8 @@ internal class ScreenCaptureAnalysisService : Service() {
             return
         }
 
-        showGarmentOverlay = intent.getBooleanExtra(EXTRA_SHOW_OVERLAY, false)
+        // Never draw clothing, skeletons, contours, or other graphics over captured screen content.
+        showGarmentOverlay = false
         overlayColorHex = intent.getStringExtra(EXTRA_GARMENT_COLOR) ?: "#FFFFFF"
         overlayStyle = runCatching { SheerGarmentStyle.valueOf(intent.getStringExtra(EXTRA_GARMENT_STYLE) ?: SheerGarmentStyle.CHIFFON_OVERLAY.name) }.getOrDefault(SheerGarmentStyle.CHIFFON_OVERLAY)
 
@@ -162,7 +162,6 @@ internal class ScreenCaptureAnalysisService : Service() {
             var lastGarmentLegs: List<FloatArray> = emptyList()
             var lastGarmentLegsObservedAtMs = 0L
             var lastGarmentObservedAtMs = 0L
-            val motionTracker = PoseMotionEventTracker()
             val maxOverlayPredictionAgeMs = 350L
             // Reuse the exact same on-device pose engine as the live camera path.
             processor = LiveFrameProcessor(
@@ -170,7 +169,19 @@ internal class ScreenCaptureAnalysisService : Service() {
                 onFrame = { frame ->
                     val mesh = frame?.takeIf { it.hasReliablePose() }?.let { PoseGarmentRig.build(it) }
                     val rig3D = frame?.takeIf { it.hasReliablePose() }?.let { MediaPipeWorldRigAdapter.from(it) }
-                    val motion = rig3D?.let { motionTracker.update(it) }
+                    val motion = rig3D?.let { previewMotionTracker.update(it) }
+                    val previewGeometry = if (rig3D != null && motion != null) {
+                        runCatching {
+                            Vipx3DGeometryPacker.pack(
+                                previewClothRuntime.update(rig3D, motion.event),
+                                maxVertices = 12000
+                            )
+                        }.getOrNull()
+                    } else {
+                        previewClothRuntime.reset()
+                        previewMotionTracker.reset()
+                        null
+                    }
                     val bodyTeamReport = if (frame != null && rig3D != null && motion != null) {
                         BodyAwareGarmentTeam.analyze(frame, rig3D, overlayStyle, motion)
                             .joinToString("\n") { (role, report) -> "$role: $report" }
@@ -225,7 +236,8 @@ internal class ScreenCaptureAnalysisService : Service() {
                         garmentContour = contour,
                         garmentLegs = if (vertices == null) emptyList() else lastGarmentLegs,
                         garmentRig3D = rig3D,
-                        bodyTeamReport = bodyTeamReport
+                        bodyTeamReport = bodyTeamReport,
+                        previewGeometry = previewGeometry
                     )
                 },
                 onError = { error ->
@@ -335,7 +347,8 @@ internal class ScreenCaptureAnalysisService : Service() {
         garmentContour: FloatArray? = null,
         garmentLegs: List<FloatArray> = emptyList(),
         garmentRig3D: ArticulatedRig3D? = null,
-        bodyTeamReport: String = ""
+        bodyTeamReport: String = "",
+        previewGeometry: PackedVipx3DGeometry? = null
     ) {
         if (showGarmentOverlay) Handler(mainLooper).post {
             val activeOverlay = overlayView
@@ -347,39 +360,20 @@ internal class ScreenCaptureAnalysisService : Service() {
                 activeOverlay?.clear()
             }
         }
-        // publish() can be called from both the capture worker and main thread
-        // (for example when the overlay permission changes). Keep the stateful
-        // preview cloth solver serialized across those call sites.
-        val packedPreview = synchronized(previewClothRuntime) {
-            val previewMeshes = if (garmentRig3D != null) {
-                runCatching {
-                    val motion = previewMotionTracker.update(garmentRig3D)
-                    Vipx3DSceneBuilder.build(garmentRig3D).let { scene ->
-                        scene.bodyCollisionMeshes.map { it.copy(sourceBone = "occluder-" + it.sourceBone) } +
-                            scene.garmentMeshes
-                    } + previewClothRuntime.update(garmentRig3D, motion.event)
-                }.getOrDefault(emptyList())
-            } else {
-                previewClothRuntime.reset()
-                previewMotionTracker.reset()
-                emptyList()
-            }
-            Vipx3DGeometryPacker.pack(previewMeshes)
-        }
+        // Screen-source mode is analysis-only: do not build or broadcast any
+        // garment/body graphics that could be mistaken for an overlay preview.
         sendBroadcast(
             Intent(ACTION_STATUS)
                 .setPackage(packageName)
                 .putExtra(EXTRA_STATUS, status)
                 .putExtra(EXTRA_DETECTED, detected)
-                .putExtra(EXTRA_GARMENT_VERTICES, garmentVertices)
-                .putExtra(EXTRA_GARMENT_CONTOUR, garmentContour)
-                .putExtra(EXTRA_GARMENT_LEGS, ArrayList(garmentLegs))
-                .putExtra(EXTRA_3D_VERTICES, packedPreview?.vertices)
-                .putExtra(EXTRA_3D_TRIANGLES, packedPreview?.triangles)
-                .putExtra(EXTRA_3D_LINING_TRIANGLES, packedPreview?.liningTriangles)
-                .putExtra(EXTRA_3D_OUTER_TRIANGLES, packedPreview?.outerTriangles)
-                .putExtra(EXTRA_3D_OCCLUDER_TRIANGLES, packedPreview?.occluderTriangles)
                 .putExtra(EXTRA_BODY_TEAM_REPORT, bodyTeamReport)
+                // This geometry is shown only inside VIP X; never drawn over the captured app.
+                .putExtra(EXTRA_3D_VERTICES, previewGeometry?.vertices ?: FloatArray(0))
+                .putExtra(EXTRA_3D_TRIANGLES, previewGeometry?.triangles ?: IntArray(0))
+                .putExtra(EXTRA_3D_LINING_TRIANGLES, previewGeometry?.liningTriangles ?: IntArray(0))
+                .putExtra(EXTRA_3D_OUTER_TRIANGLES, previewGeometry?.outerTriangles ?: IntArray(0))
+                .putExtra(EXTRA_3D_OCCLUDER_TRIANGLES, previewGeometry?.occluderTriangles ?: IntArray(0))
         )
     }
 
@@ -425,6 +419,7 @@ internal class ScreenCaptureAnalysisService : Service() {
         getSharedPreferences(LIVE_TRYON_PREFS, MODE_PRIVATE).edit().putBoolean(PREF_CAPTURE_ACTIVE, false).putBoolean(PREF_OVERLAY_ENABLED, false).apply()
         detachGarmentOverlay()
         previewClothRuntime.reset()
+        previewMotionTracker.reset()
         runCatching { imageReader?.setOnImageAvailableListener(null, null) }
         runCatching { virtualDisplay?.release() }
         virtualDisplay = null
