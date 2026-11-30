@@ -31,8 +31,10 @@ class MediaRuntimeInstrumentedTest {
         var codec: MediaCodec? = null
         try {
             extractor.setDataSource(mediaFile.absolutePath)
-            val videoTrack = (0 until extractor.trackCount).firstOrNull {
-                extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true
+            val videoTrack: Int = (0 until extractor.trackCount).firstOrNull { trackIndex: Int ->
+                extractor.getTrackFormat(trackIndex)
+                    .getString(MediaFormat.KEY_MIME)
+                    ?.startsWith("video/") == true
             } ?: throw AssertionError("Android MediaExtractor could not find a video track")
             extractor.selectTrack(videoTrack)
             val format = extractor.getTrackFormat(videoTrack)
