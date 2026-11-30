@@ -152,6 +152,7 @@ internal class ScreenCaptureAnalysisService : Service() {
         try {
             val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             val mediaProjection = manager.getMediaProjection(resultCode, resultData)
+                ?: throw IllegalStateException("Android لم يُرجع جلسة مشاركة شاشة صالحة")
             projection = mediaProjection
             getSharedPreferences(LIVE_TRYON_PREFS, MODE_PRIVATE).edit().putBoolean(PREF_CAPTURE_ACTIVE, true).putBoolean(PREF_OVERLAY_ENABLED, showGarmentOverlay).apply()
             mediaProjection.registerCallback(projectionCallback, Handler(mainLooper))
