@@ -5,8 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.media.projection.MediaProjectionManager
-import android.provider.Settings
-import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -37,7 +35,7 @@ import androidx.core.content.ContextCompat
  * This panel never attempts to start capture invisibly or reuse an old grant.
  */
 @Composable
-internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selectedGarmentStyle: SheerGarmentStyle, garmentEnabled: Boolean, autoStartRequest: Int, onBodyAnalysis: (String) -> Unit) {
+internal fun ScreenContentAnalysisPanel(autoStartRequest: Int, onBodyAnalysis: (String) -> Unit) {
     val context = LocalContext.current
     val activity = context as? ComponentActivity
     var running by remember { mutableStateOf(false) }
@@ -62,9 +60,6 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
                 action = ScreenCaptureAnalysisService.ACTION_START
                 putExtra(ScreenCaptureAnalysisService.EXTRA_RESULT_CODE, result.resultCode)
                 putExtra(ScreenCaptureAnalysisService.EXTRA_RESULT_DATA, data)
-                putExtra(ScreenCaptureAnalysisService.EXTRA_SHOW_OVERLAY, garmentEnabled)
-                putExtra(ScreenCaptureAnalysisService.EXTRA_GARMENT_COLOR, selectedGarmentColorHex)
-                putExtra(ScreenCaptureAnalysisService.EXTRA_GARMENT_STYLE, selectedGarmentStyle.name)
             }
             ContextCompat.startForegroundService(context, serviceIntent)
             running = true
@@ -75,28 +70,11 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
         }
     }
 
-    val overlaySettingsLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) {
-        if (Settings.canDrawOverlays(context)) {
-            val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-            consentLauncher.launch(manager.createScreenCaptureIntent())
-        } else {
-            status = "يلزم السماح بالظهور فوق التطبيقات لإكمال التشغيل التلقائي"
-        }
-    }
-
     LaunchedEffect(autoStartRequest) {
         if (autoStartRequest > 0 && !running && activity != null) {
-            if (garmentEnabled && !Settings.canDrawOverlays(context)) {
-                status = "السماح الأولي بالظهور فوق التطبيقات مطلوب مرة واحدة"
-                overlaySettingsLauncher.launch(
-                    Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName))
-                )
-            } else {
-                val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-                consentLauncher.launch(manager.createScreenCaptureIntent())
-            }
+            // Screen analysis is read-only and needs only Android's MediaProjection consent.
+            val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+            consentLauncher.launch(manager.createScreenCaptureIntent())
         }
     }
 
@@ -133,17 +111,6 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
         onDispose { runCatching { context.unregisterReceiver(receiver) } }
-    }
-
-    LaunchedEffect(garmentEnabled, running, selectedGarmentColorHex, selectedGarmentStyle) {
-        if (running) {
-            val overlayIntent = Intent(context, ScreenCaptureAnalysisService::class.java).apply {
-                action = if (garmentEnabled) ScreenCaptureAnalysisService.ACTION_OVERLAY_ON else ScreenCaptureAnalysisService.ACTION_OVERLAY_OFF
-                putExtra(ScreenCaptureAnalysisService.EXTRA_GARMENT_COLOR, selectedGarmentColorHex)
-                putExtra(ScreenCaptureAnalysisService.EXTRA_GARMENT_STYLE, selectedGarmentStyle.name)
-            }
-            runCatching { context.startService(overlayIntent) }
-        }
     }
 
     Card(
