@@ -89,6 +89,7 @@ class MainActivity : ComponentActivity() {
                     openCryptoLab = { startActivity(Intent(this, CryptoLabActivity::class.java)) },
                     openMediaLibrary = { runWithNotificationPermission { startActivity(Intent(this, MediaLibraryActivity::class.java)) } },
                     openLiveGrid = { runWithNotificationPermission { startActivity(Intent(this, LiveGridActivity::class.java)) } },
+                    openBodyAnalysis = { startActivity(Intent(this, BodyAnalysisActivity::class.java)) },
                     openStream = { url, drm, license, authorization ->
                         runWithNotificationPermission {
                             startActivity(Intent(this, PlayerActivity::class.java)
@@ -119,6 +120,7 @@ private fun VipHome(
     openCryptoLab: () -> Unit,
     openMediaLibrary: () -> Unit,
     openLiveGrid: () -> Unit,
+    openBodyAnalysis: () -> Unit,
     openStream: (String, Boolean, String, String) -> Unit
 ) {
     val context = LocalContext.current
@@ -141,6 +143,16 @@ private fun VipHome(
             Text("VIP X", color = VipAccent, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
             Text("مساعد المشاهدة", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Black)
             Text("مشغّل بث مستقل وأدوات مجانية ضمن صلاحيات Android.", color = VipMuted, fontSize = 14.sp)
+
+            Card(colors = CardDefaults.cardColors(containerColor = VipPanel)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("تحليل الجسم والمعاينة ثلاثية الأبعاد", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("تحليل محلي بعد موافقة Android، مع إبقاء صورة التطبيق الأصلي دون رسم أي طبقة فوقها.", color = VipMuted, fontSize = 12.sp)
+                    Button(onClick = openBodyAnalysis, modifier = Modifier.fillMaxWidth()) {
+                        Text("فتح تحليل الشاشة والجسم")
+                    }
+                }
+            }
 
             Card(colors = CardDefaults.cardColors(containerColor = VipPanel)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
