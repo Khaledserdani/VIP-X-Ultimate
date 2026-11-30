@@ -158,7 +158,7 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
             if (detected) {
                 Text("تم رصد وضعية جسم قابلة للتحليل. المعاينة التالية منفصلة داخل VIP X ولا تغيّر البث الأصلي.", color = Color(0xFFA8B9CA))
             }
-            if (detected && !garment3DVertices.isNullOrEmpty() && !garment3DTriangles.isNullOrEmpty()) {
+            if (detected && garment3DVertices?.isNotEmpty() == true && garment3DTriangles?.isNotEmpty() == true) {
                 Text("معاينة ثلاثية الأبعاد منفصلة", color = Color(0xFF43E0C6))
                 Vipx3DPreview(
                     vertices = garment3DVertices,
