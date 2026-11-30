@@ -35,7 +35,7 @@ import androidx.core.content.ContextCompat
  * This panel never attempts to start capture invisibly or reuse an old grant.
  */
 @Composable
-internal fun ScreenContentAnalysisPanel(autoStartRequest: Int, onBodyAnalysis: (String) -> Unit) {
+internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selectedGarmentStyle: SheerGarmentStyle, autoStartRequest: Int, onBodyAnalysis: (String) -> Unit) {
     val context = LocalContext.current
     val activity = context as? ComponentActivity
     var running by remember { mutableStateOf(false) }
@@ -142,6 +142,10 @@ internal fun ScreenContentAnalysisPanel(autoStartRequest: Int, onBodyAnalysis: (
                     detected = false
                     garment3DVertices = null
                     garment3DTriangles = null
+                    garmentLiningTriangles = null
+                    garmentOuterTriangles = null
+                    garmentOccluderTriangles = null
+                    bodyTeamReport = ""
                     status = "تم طلب إيقاف تحليل الشاشة"
                 },
                 enabled = running,
@@ -152,7 +156,19 @@ internal fun ScreenContentAnalysisPanel(autoStartRequest: Int, onBodyAnalysis: (
             Text(status, color = Color.White)
             if (bodyTeamReport.isNotBlank()) Text(bodyTeamReport, color = Color.White)
             if (detected) {
-                Text("تم رصد وضعية جسم قابلة للتحليل. لا يتم عرض أي رسومات فوق المصدر.", color = Color(0xFFA8B9CA))
+                Text("تم رصد وضعية جسم قابلة للتحليل. المعاينة التالية منفصلة داخل VIP X ولا تغيّر البث الأصلي.", color = Color(0xFFA8B9CA))
+            }
+            if (detected && !garment3DVertices.isNullOrEmpty() && !garment3DTriangles.isNullOrEmpty()) {
+                Text("معاينة ثلاثية الأبعاد منفصلة", color = Color(0xFF43E0C6))
+                Vipx3DPreview(
+                    vertices = garment3DVertices,
+                    indices = garment3DTriangles,
+                    colorHex = selectedGarmentColorHex,
+                    style = selectedGarmentStyle,
+                    liningIndices = garmentLiningTriangles,
+                    outerIndices = garmentOuterTriangles,
+                    occluderIndices = garmentOccluderTriangles
+                )
             }
         }
     }
