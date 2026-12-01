@@ -90,6 +90,9 @@ class MainActivity : ComponentActivity() {
                     openMediaLibrary = { runWithNotificationPermission { startActivity(Intent(this, MediaLibraryActivity::class.java)) } },
                     openLiveGrid = { runWithNotificationPermission { startActivity(Intent(this, LiveGridActivity::class.java)) } },
                     openBodyAnalysis = { startActivity(Intent(this, BodyAnalysisActivity::class.java)) },
+                    openVipAssistant = { startActivity(Intent(this, CloudAssistantActivity::class.java)) },
+                    openAccessibilitySettings = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+                    openOverlaySettings = { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) },
                     openStream = { url, drm, license, authorization ->
                         runWithNotificationPermission {
                             startActivity(Intent(this, PlayerActivity::class.java)
@@ -121,6 +124,9 @@ private fun VipHome(
     openMediaLibrary: () -> Unit,
     openLiveGrid: () -> Unit,
     openBodyAnalysis: () -> Unit,
+    openVipAssistant: () -> Unit,
+    openAccessibilitySettings: () -> Unit,
+    openOverlaySettings: () -> Unit,
     openStream: (String, Boolean, String, String) -> Unit
 ) {
     val context = LocalContext.current
@@ -151,6 +157,16 @@ private fun VipHome(
                     Button(onClick = openBodyAnalysis, modifier = Modifier.fillMaxWidth()) {
                         Text("فتح تحليل الشاشة والجسم")
                     }
+                }
+            }
+
+            Card(colors = CardDefaults.cardColors(containerColor = VipPanel)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("مساعد VIP X الذكي والتحكم داخل التطبيقات", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("فريق التحليل المحلي ونموذج Qwen. قراءة الشاشة مغلقة افتراضياً ولا تبدأ إلا بعد موافقتك من داخل المساعد.", color = VipMuted, fontSize = 12.sp)
+                    Button(onClick = openVipAssistant, modifier = Modifier.fillMaxWidth()) { Text("فتح مساعد VIP X") }
+                    OutlinedButton(onClick = openAccessibilitySettings, modifier = Modifier.fillMaxWidth()) { Text("إعداد خدمة إمكانية الوصول") }
+                    OutlinedButton(onClick = openOverlaySettings, modifier = Modifier.fillMaxWidth()) { Text("السماح بالنافذة العائمة") }
                 }
             }
 
