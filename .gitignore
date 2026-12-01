@@ -1,0 +1,9 @@
+# Local Android/Gradle outputs
+.gradle/
+**/build/
+local.properties
+
+# Signing material — never commit private keys or credentials
+*.jks
+*.keystore
+keystore.properties
