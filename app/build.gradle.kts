@@ -7,6 +7,17 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Release credentials are read only from local Gradle properties or environment variables.
+// Never commit a keystore or its passwords to the repository.
+val vipxReleaseStoreFile = providers.gradleProperty("VIPX_RELEASE_STORE_FILE").orNull
+    ?: System.getenv("VIPX_RELEASE_STORE_FILE")
+val vipxReleaseStorePassword = providers.gradleProperty("VIPX_RELEASE_STORE_PASSWORD").orNull
+    ?: System.getenv("VIPX_RELEASE_STORE_PASSWORD")
+val vipxReleaseKeyAlias = providers.gradleProperty("VIPX_RELEASE_KEY_ALIAS").orNull
+    ?: System.getenv("VIPX_RELEASE_KEY_ALIAS")
+val vipxReleaseKeyPassword = providers.gradleProperty("VIPX_RELEASE_KEY_PASSWORD").orNull
+    ?: System.getenv("VIPX_RELEASE_KEY_PASSWORD")
+
 android {
     namespace = "com.vipx.ultimate"
     compileSdk = 36
@@ -20,9 +31,26 @@ android {
         versionName = "2.6.0"
     }
 
+    signingConfigs {
+        create("release") {
+            if (
+                !vipxReleaseStoreFile.isNullOrBlank() &&
+                !vipxReleaseStorePassword.isNullOrBlank() &&
+                !vipxReleaseKeyAlias.isNullOrBlank() &&
+                !vipxReleaseKeyPassword.isNullOrBlank()
+            ) {
+                storeFile = file(vipxReleaseStoreFile)
+                storePassword = vipxReleaseStorePassword
+                keyAlias = vipxReleaseKeyAlias
+                keyPassword = vipxReleaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         getByName("release") {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 
