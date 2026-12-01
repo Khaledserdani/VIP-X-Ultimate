@@ -136,7 +136,7 @@ private data class AgentReport(val name: String, val result: String)
 @Composable
 private fun CloudAssistantScreen(context: Context, onBack: () -> Unit) {
     var endpoint by remember { mutableStateOf("") }
-    var accessToken by remember { mutableStateOf(SecureTokenStore.load(context)) }
+    var accessToken by remember { mutableStateOf("") }
     var prompt by remember { mutableStateOf("") }
     var actionText by remember { mutableStateOf("") }
     var task by remember { mutableStateOf("") }
@@ -181,7 +181,7 @@ private fun CloudAssistantScreen(context: Context, onBack: () -> Unit) {
             Card(colors = CardDefaults.cardColors(containerColor = CloudPanel), shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(endpoint, { endpoint = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("رابط خادم اختياري") }, placeholder = { Text("https://your-server.example") })
-                    OutlinedTextField(accessToken, { accessToken = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("رمز الوصول") }, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
+                    OutlinedTextField(value = accessToken, onValueChange = { accessToken = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("رمز الوصول") }, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
                     Text("هذه خدمة خارجية اختيارية وقد تكون محدودة الحصة أو مدفوعة. لا تستخدمها قبل التحقق من شروط المزود والاستضافة. المختبر المحلي لا يحتاج إلى خادم أو رمز.", color = CloudMuted, fontSize = 10.sp)
                     Text(status, color = CloudAccent, fontSize = 11.sp)
                 }
