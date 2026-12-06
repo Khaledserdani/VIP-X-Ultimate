@@ -29,6 +29,7 @@ class QwenModelContentProvider : ContentProvider() {
         sortOrder: String?
     ): Cursor? {
         enforceIslamCaller()
+        if (uri.path != MODEL_PATH) throw FileNotFoundException("Unknown model URI")
         val model = verifiedCandidate()
         return MatrixCursor(arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)).apply {
             addRow(arrayOf(MODEL_NAME, model.length()))
