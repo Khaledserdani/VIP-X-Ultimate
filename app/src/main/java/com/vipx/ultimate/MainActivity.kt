@@ -147,6 +147,29 @@ private fun VipBuilderScreen(){
     var llmAnalysisStartedForGarment by remember { mutableStateOf(false) }
     var modelDownloadRequested by remember { mutableStateOf(false) }
     var modelDownloadProgress by remember { mutableIntStateOf(0) }
+    var modelExportRequested by remember { mutableStateOf(false) }
+    var modelExportProgress by remember { mutableIntStateOf(0) }
+    val exportModelLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { destination ->
+        if (destination != null) {
+            scope.launch {
+                modelExportRequested = true
+                modelExportProgress = 0
+                modelStatus = "جارٍ تصدير نسخة النموذج بعد التحقق من بصمتها..."
+                try {
+                    LocalLlmRuntime.exportModel(context, destination) { percent ->
+                        modelExportProgress = percent
+                    }
+                    modelStatus = "تم تصدير Qwen3-0.6B بنجاح؛ يمكنك استيراد الملف في تطبيق آخر."
+                } catch (error: Exception) {
+                    modelStatus = "تعذر تصدير النموذج: ${error.message ?: "خطأ"}"
+                } finally {
+                    modelExportRequested = false
+                }
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         if (LocalLlmRuntime.isModelDownloaded(context)) {
@@ -379,6 +402,16 @@ private fun VipBuilderScreen(){
                     Text(bodyTeamLiveReport, color = Color.White, fontSize = 11.sp)
                     if (aiAdvice.isNotBlank()) Text("مراجعة النموذج المحلي:\n$aiAdvice", color = Color.White, fontSize = 11.sp)
                     Text("المساعدون المتخصصون: القياس والملاءمة • القماش والبطانة • الحركة والتتبع • الاختبار والجودة", color = Soft, fontSize = 11.sp)
+                    if (LocalLlmRuntime.isModelDownloaded(context)) {
+                        Text("يمكنك تصدير نسخة موثقة من النموذج إلى مجلد Downloads أو أي موقع تختاره، ثم استيرادها في تطبيق آخر دون دمج التطبيقين.", color = Soft, fontSize = 11.sp)
+                        Button(
+                            onClick = { exportModelLauncher.launch("Qwen3-0.6B.litertlm") },
+                            enabled = !modelExportRequested,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (modelExportRequested) "تصدير النموذج: $modelExportProgress%" else "تصدير نسخة النموذج إلى ملف")
+                        }
+                    }
                     if (!LocalLlmRuntime.isModelDownloaded(context)) {
                         Text("تنزيل اختياري لمرة واحدة: Qwen3 المحلي بحجم يقارب 614 ميغابايت. يدعم الاستكمال بعد انقطاع الاتصال.", color = Soft, fontSize = 11.sp)
                         Button(
