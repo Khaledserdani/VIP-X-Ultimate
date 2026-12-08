@@ -155,6 +155,40 @@ internal object LocalLlmRuntime {
         throw IOException("تعذر تنزيل النموذج: ${lastError?.message ?: "خطأ اتصال غير معروف"}")
     }
 
+    /** Exports the verified model to a user-selected document without exposing VIP X private storage. */
+    suspend fun exportModel(
+        context: Context,
+        destination: Uri,
+        onProgress: (Int) -> Unit = {}
+    ) = withContext(Dispatchers.IO) {
+        val source = modelFile(context)
+        require(source.isFile && source.length() == MODEL_BYTES && sha256(source) == MODEL_SHA256) {
+            "ملف نموذج VIP X غير مكتمل أو فشل التحقق منه؛ لم يتم تصديره"
+        }
+        val outputStream = context.contentResolver.openOutputStream(destination, "w")
+            ?: throw IOException("تعذر فتح الملف الذي اخترته للتصدير")
+        source.inputStream().buffered().use { input ->
+            outputStream.buffered().use { output ->
+                val buffer = ByteArray(1024 * 1024)
+                var copied = 0L
+                var lastPercent = -1
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    output.write(buffer, 0, count)
+                    copied += count
+                    val percent = ((copied * 100L) / MODEL_BYTES).toInt().coerceIn(0, 100)
+                    if (percent != lastPercent) {
+                        lastPercent = percent
+                        withContext(Dispatchers.Main) { onProgress(percent) }
+                    }
+                }
+                output.flush()
+                check(copied == MODEL_BYTES) { "لم يكتمل تصدير ملف النموذج" }
+            }
+        }
+    }
+
     suspend fun initialize(context: Context) = withContext(Dispatchers.IO) {
         synchronized(lock) {
             val model = modelFile(context)
