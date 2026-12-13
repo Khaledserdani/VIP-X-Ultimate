@@ -376,7 +376,7 @@ private fun VipBuilderScreen(){
             when (selectedInputSource) {
                 "screen" -> ScreenContentAnalysisPanel(
                     selectedGarmentColorHex, selectedGarmentStyle,
-                    garmentEnabled && coverageEnabled, autoStartTryOnRequest, onLiveBodyAnalysis
+                    autoStartTryOnRequest, onLiveBodyAnalysis
                 )
                 "camera" -> LiveCameraPanel(
                     garmentEnabled && coverageEnabled,

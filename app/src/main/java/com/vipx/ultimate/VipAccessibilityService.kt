@@ -42,15 +42,13 @@ class VipAccessibilityService : AccessibilityService() {
                     startActivity(Intent(this@VipAccessibilityService, MainActivity::class.java)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
                 } else {
-                    val enabled = !state.getBoolean("garment_overlay_enabled", true)
-                    state.edit().putBoolean("garment_overlay_enabled", enabled).apply()
-                    val action = if (enabled) ScreenCaptureAnalysisService.ACTION_OVERLAY_ON
-                        else ScreenCaptureAnalysisService.ACTION_OVERLAY_OFF
+                    // Screen analysis is intentionally read-only: stop it instead of
+                    // exposing a garment-overlay toggle that this mode does not support.
                     val control = Intent(this@VipAccessibilityService, ScreenCaptureAnalysisService::class.java).apply {
-                        this.action = action
+                        action = ScreenCaptureAnalysisService.ACTION_STOP
                     }
                     runCatching { startService(control) }
-                    text = if (enabled) "VIP X • اللباس يعمل" else "VIP X • اللباس متوقف"
+                    text = "VIP X • التحليل متوقف"
                 }
             }
         }
