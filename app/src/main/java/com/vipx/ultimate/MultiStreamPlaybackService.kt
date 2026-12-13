@@ -38,6 +38,9 @@ class MultiStreamPlaybackService : Service() {
 
     private val binder = LocalBinder()
     private val players = linkedMapOf<String, ExoPlayer>()
+    private val retryHandler = Handler(Looper.getMainLooper())
+    private val networkRetryCounts = mutableMapOf<String, Int>()
+    private val pendingRetries = mutableMapOf<String, Runnable>()
     // Every UI PlayerView is registered here so it can be detached synchronously
     // before its ExoPlayer is released, including Compose grid previews.
     private val attachedPlayerViews = linkedMapOf<String, MutableSet<PlayerView>>()
@@ -128,7 +131,14 @@ class MultiStreamPlaybackService : Service() {
             .build()
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                handlePlayerError(url, player)
+                handlePlayerError(url, player, error)
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_READY) {
+                    networkRetryCounts.remove(url)
+                    pendingRetries.remove(url)?.let(retryHandler::removeCallbacks)
+                }
             }
         })
         try {
@@ -382,6 +392,8 @@ class MultiStreamPlaybackService : Service() {
 
     @Synchronized
     fun stopStream(url: String) {
+        pendingRetries.remove(url)?.let(retryHandler::removeCallbacks)
+        networkRetryCounts.remove(url)
         val removedPlayer = players.remove(url)
         if (audioStreamUrl == url) {
             audioStreamUrl = null
@@ -398,6 +410,9 @@ class MultiStreamPlaybackService : Service() {
 
     @Synchronized
     fun stopAll() {
+        pendingRetries.values.forEach(retryHandler::removeCallbacks)
+        pendingRetries.clear()
+        networkRetryCounts.clear()
         val removedPlayers = players.values.toList()
         players.clear()
         audioStreamUrl = null
@@ -411,8 +426,45 @@ class MultiStreamPlaybackService : Service() {
     }
 
     @Synchronized
-    private fun handlePlayerError(url: String, failedPlayer: ExoPlayer) {
+    private fun handlePlayerError(
+        url: String,
+        failedPlayer: ExoPlayer,
+        error: androidx.media3.common.PlaybackException
+    ) {
         if (players[url] !== failedPlayer) return
+
+        // Retry only transient network failures. Authorization, DRM, malformed
+        // media and decoder errors follow the normal failure path unchanged.
+        val isTransientNetworkError = error.errorCode ==
+            androidx.media3.common.PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+            error.errorCode ==
+            androidx.media3.common.PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
+
+        val attempts = networkRetryCounts[url] ?: 0
+        if (isTransientNetworkError && attempts < MAX_NETWORK_RETRIES) {
+            pendingRetries.remove(url)?.let(retryHandler::removeCallbacks)
+            val nextAttempt = attempts + 1
+            networkRetryCounts[url] = nextAttempt
+            val delayMs = RETRY_BASE_DELAY_MS * (1L shl (nextAttempt - 1))
+            val retry = Runnable {
+                synchronized(this) {
+                    pendingRetries.remove(url)
+                    if (players[url] !== failedPlayer) return@synchronized
+                    runCatching {
+                        failedPlayer.prepare()
+                        updatePlaybackState(url)
+                    }.onFailure {
+                        handlePlayerError(url, failedPlayer, error)
+                    }
+                }
+            }
+            pendingRetries[url] = retry
+            retryHandler.postDelayed(retry, delayMs)
+            return
+        }
+
+        pendingRetries.remove(url)?.let(retryHandler::removeCallbacks)
+        networkRetryCounts.remove(url)
         players.remove(url)
         if (audioStreamUrl == url) {
             audioStreamUrl = null
@@ -421,7 +473,6 @@ class MultiStreamPlaybackService : Service() {
         if (players.isEmpty()) stopPlaybackService()
         else updateNotification()
         notifyAudioSelectionChanged()
-        // Detach every registered view before releasing the failed player's instance.
         detachPlayerViews(url)
         notifyStreamsChanged()
         failedPlayer.release()
@@ -476,6 +527,9 @@ class MultiStreamPlaybackService : Service() {
     }
 
     override fun onDestroy() {
+        pendingRetries.values.forEach(retryHandler::removeCallbacks)
+        pendingRetries.clear()
+        networkRetryCounts.clear()
         val remainingPlayers = players.values.toList()
         players.clear()
         audioStreamUrl = null
@@ -498,5 +552,7 @@ class MultiStreamPlaybackService : Service() {
         private const val CHANNEL_ID = "vipx_multi_stream"
         private const val NOTIFICATION_ID = 4204
         const val MAX_STREAMS = 4
+        private const val MAX_NETWORK_RETRIES = 3
+        private const val RETRY_BASE_DELAY_MS = 1_000L
     }
 }
