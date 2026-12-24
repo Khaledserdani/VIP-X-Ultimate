@@ -186,17 +186,19 @@ internal class ScreenCaptureAnalysisService : Service() {
                     val mesh = frame?.takeIf { it.hasReliablePose() }?.let { PoseGarmentRig.build(it) }
                     val rig3D = frame?.takeIf { it.hasReliablePose() }?.let { MediaPipeWorldRigAdapter.from(it) }
                     val motion = rig3D?.let { previewMotionTracker.update(it) }
-                    val previewGeometry = if (rig3D != null && motion != null) {
+                    val previewMeshes = if (rig3D != null && motion != null) {
                         runCatching {
-                            Vipx3DGeometryPacker.pack(
-                                GarmentLiningGeometry.apply(previewClothRuntime.update(rig3D, motion.event), overlayLining),
-                                maxVertices = 12000
-                            )
+                            val scene = Vipx3DSceneBuilder.build(rig3D)
+                            val clothMeshes = previewClothRuntime.update(rig3D, motion.event)
+                            Vipx3DSceneBuilder.composeOverlayMeshes(scene, clothMeshes, overlayLining)
                         }.getOrNull()
                     } else {
                         previewClothRuntime.reset()
                         previewMotionTracker.reset()
                         null
+                    }
+                    val previewGeometry = previewMeshes?.let { meshes ->
+                        runCatching { Vipx3DGeometryPacker.pack(meshes, maxVertices = 12000) }.getOrNull()
                     }
                     val bodyTeamReport = if (frame != null && rig3D != null && motion != null) {
                         BodyAwareGarmentTeam.analyze(frame, rig3D, overlayStyle, motion)
@@ -253,7 +255,8 @@ internal class ScreenCaptureAnalysisService : Service() {
                         garmentLegs = if (vertices == null) emptyList() else lastGarmentLegs,
                         garmentRig3D = rig3D,
                         bodyTeamReport = bodyTeamReport,
-                        previewGeometry = previewGeometry
+                        previewGeometry = previewGeometry,
+                        garment3DMeshes = previewMeshes
                     )
                 },
                 onError = { error ->
@@ -364,12 +367,15 @@ internal class ScreenCaptureAnalysisService : Service() {
         garmentLegs: List<FloatArray> = emptyList(),
         garmentRig3D: ArticulatedRig3D? = null,
         bodyTeamReport: String = "",
-        previewGeometry: PackedVipx3DGeometry? = null
+        previewGeometry: PackedVipx3DGeometry? = null,
+        garment3DMeshes: List<TriangleMesh3D>? = null
     ) {
         if (showGarmentOverlay) Handler(mainLooper).post {
             val activeOverlay = overlayView
             if (garmentVertices != null) {
-                if (garmentRig3D != null) activeOverlay?.update3D(garmentRig3D, overlayColorHex, overlayStyle, overlayLining)
+                if (garmentRig3D != null) activeOverlay?.update3D(
+                    garmentRig3D, overlayColorHex, overlayStyle, overlayLining, garment3DMeshes
+                )
                 else activeOverlay?.update2D(garmentVertices, overlayColorHex, overlayStyle, garmentContour, garmentLegs)
             } else {
                 // Remove stale garment pixels as soon as the body-tracking hold expires.
