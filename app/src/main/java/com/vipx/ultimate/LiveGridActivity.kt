@@ -11,6 +11,8 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -133,6 +135,8 @@ private fun LiveGridScreen(
     var authorization by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("أضف حتى أربعة بثوث لتشغيلها معاً داخل شبكة المعاينات.") }
     var audibleStream by remember { mutableStateOf<String?>(service?.selectedAudioStream()) }
+    var clothingAgentRequest by remember { mutableStateOf(0) }
+    var selectedGarmentPreset by remember { mutableStateOf(SheerGarmentCatalog.presets.first()) }
 
     LaunchedEffect(Unit) {
         AuthorizationVault.pruneExpired(context)
@@ -173,7 +177,7 @@ private fun LiveGridScreen(
     Column(Modifier.fillMaxSize().background(GridBg).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("VIP X • أربعة بثوث متزامنة", color = GridAccent, fontSize = 23.sp)
         Text(
-            "تعمل المعاينات داخل شبكة 2×2. تبقى جلسات التشغيل في الخدمة عند التنقل؛ وعند تصغير التطبيق تتوقف المعاينات المخفية لتوفير الموارد، إلا إذا فتحت النافذة العائمة.",
+            "تعمل المعاينات داخل شبكة 2×2. يستمر البث الذي شغّلته حتى بعد التنقل، بينما قد تختفي صورة المعاينة عند إخفاء النافذة؛ والصوت يبقى مكتوماً حتى تختار بثاً.",
             color = Color.White, fontSize = 12.sp
         )
         OutlinedButton(
@@ -281,6 +285,36 @@ private fun LiveGridScreen(
 
         Text(message, color = Color(0xFF9FB2C7), fontSize = 11.sp)
         Text(if (audibleStream == null) "الصوت: مكتوم • اختر بثاً لسماع صوته" else "الصوت يخرج من: ${streams.indexOfFirst { it.url == audibleStream } + 1}", color = GridAccent, fontSize = 11.sp)
+        Text("اختر تصميم الملابس للبث المباشر", color = GridAccent, fontSize = 13.sp)
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            SheerGarmentCatalog.presets.forEach { preset ->
+                FilterChip(
+                    selected = selectedGarmentPreset.id == preset.id,
+                    onClick = { selectedGarmentPreset = preset },
+                    label = { Text(preset.displayNameArabic, maxLines = 1) }
+                )
+            }
+        }
+        Text(
+            "التصميم المختار: ${selectedGarmentPreset.displayNameArabic} • ${selectedGarmentPreset.color.name}",
+            color = Color(0xFF9FB2C7), fontSize = 10.sp
+        )
+        OutlinedButton(
+            onClick = { clothingAgentRequest += 1 },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("اعتماد التصميم وتشغيل التحليل والملابس")
+        }
+        ScreenContentAnalysisPanel(
+            selectedGarmentColorHex = selectedGarmentPreset.color.hex,
+            selectedGarmentStyle = selectedGarmentPreset.style,
+            garmentEnabled = true,
+            autoStartRequest = clothingAgentRequest,
+            onBodyAnalysis = { }
+        )
         LazyVerticalGrid(
             columns = GridCells.Fixed(2), modifier = Modifier.weight(1f).fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)

@@ -27,9 +27,10 @@ import androidx.media3.ui.PlayerView
 
 /**
  * Owns up to four independent stream players.
- * Player instances are not tied to an Activity lifecycle. When the grid is hidden,
- * muted previews are paused; a selected audible stream or a visible floating
- * PlayerView can keep its stream active. Access remains in-process only.
+ * Player instances are not tied to an Activity lifecycle. User-started streams
+ * continue while the grid is hidden; audio remains muted unless the user selects
+ * one stream, and video surfaces can detach/re-attach without stopping playback.
+ * Access remains in-process only.
  */
 class MultiStreamPlaybackService : Service() {
     inner class LocalBinder : Binder() {
@@ -278,15 +279,12 @@ class MultiStreamPlaybackService : Service() {
 
     private fun updatePlaybackState(url: String) {
         val player = players[url] ?: return
-        val hasVisibleOutput = gridPlayerViews[url]?.isNotEmpty() == true && gridVisible ||
-            attachedPlayerViews[url].orEmpty().any { view ->
-                // Floating overlay PlayerViews remain active independently of the grid Activity.
-                view !in gridPlayerViews[url].orEmpty()
-            }
-        val selectedAudibleStream = url == audioStreamUrl && hasAudioFocus
-        // Keep visible previews running and preserve explicitly selected audio.
-        // Pause hidden, muted previews to avoid needless decoding/network buffering.
-        player.playWhenReady = hasVisibleOutput || selectedAudibleStream
+        // Live streams are user-started sessions: keep their timeline advancing when
+        // the user navigates away from the grid or opens another VIP X screen.
+        // Grid/floating PlayerViews may detach, but the foreground media service owns
+        // the players until the user explicitly stops/removes a stream.
+        // Audio remains separately muted/selected by applyPreviewVolumes().
+        player.playWhenReady = true
     }
 
     private fun updateAllPlaybackStates() {

@@ -99,10 +99,14 @@ internal class ScreenCaptureAnalysisService : Service() {
             }
             ACTION_START -> startCapture(intent, startId)
             ACTION_OVERLAY_ON -> {
-                // Screen-source pixels must remain untouched. This service is analysis-only.
-                showGarmentOverlay = false
-                getSharedPreferences(LIVE_TRYON_PREFS, MODE_PRIVATE).edit().putBoolean(PREF_OVERLAY_ENABLED, false).apply()
-                detachGarmentOverlay()
+                overlayColorHex = intent.getStringExtra(EXTRA_GARMENT_COLOR) ?: overlayColorHex
+                overlayStyle = runCatching {
+                    SheerGarmentStyle.valueOf(intent.getStringExtra(EXTRA_GARMENT_STYLE) ?: overlayStyle.name)
+                }.getOrDefault(overlayStyle)
+                showGarmentOverlay = projection != null && Settings.canDrawOverlays(this)
+                getSharedPreferences(LIVE_TRYON_PREFS, MODE_PRIVATE).edit()
+                    .putBoolean(PREF_OVERLAY_ENABLED, showGarmentOverlay).apply()
+                if (showGarmentOverlay) attachGarmentOverlay()
             }
             ACTION_OVERLAY_OFF -> {
                 showGarmentOverlay = false
@@ -144,8 +148,11 @@ internal class ScreenCaptureAnalysisService : Service() {
             return
         }
 
-        // Never draw clothing, skeletons, contours, or other graphics over captured screen content.
-        showGarmentOverlay = false
+        // The garment layer is a separate Android overlay window. Enable it only
+        // when the user's capture request explicitly asks for garments and the
+        // current Android overlay permission is granted.
+        showGarmentOverlay = intent.getBooleanExtra(EXTRA_SHOW_OVERLAY, false) &&
+            Settings.canDrawOverlays(this)
         overlayColorHex = intent.getStringExtra(EXTRA_GARMENT_COLOR) ?: "#FFFFFF"
         overlayStyle = runCatching { SheerGarmentStyle.valueOf(intent.getStringExtra(EXTRA_GARMENT_STYLE) ?: SheerGarmentStyle.CHIFFON_OVERLAY.name) }.getOrDefault(SheerGarmentStyle.CHIFFON_OVERLAY)
 
@@ -375,6 +382,11 @@ internal class ScreenCaptureAnalysisService : Service() {
                 .putExtra(EXTRA_3D_LINING_TRIANGLES, previewGeometry?.liningTriangles ?: IntArray(0))
                 .putExtra(EXTRA_3D_OUTER_TRIANGLES, previewGeometry?.outerTriangles ?: IntArray(0))
                 .putExtra(EXTRA_3D_OCCLUDER_TRIANGLES, previewGeometry?.occluderTriangles ?: IntArray(0))
+                .apply {
+                    if (garmentVertices != null) putExtra(EXTRA_GARMENT_VERTICES, garmentVertices)
+                    if (garmentContour != null) putExtra(EXTRA_GARMENT_CONTOUR, garmentContour)
+                    if (garmentLegs.isNotEmpty()) putExtra(EXTRA_GARMENT_LEGS, ArrayList(garmentLegs))
+                }
         )
     }
 

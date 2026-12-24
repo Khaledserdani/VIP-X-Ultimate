@@ -46,7 +46,7 @@ class BodyAnalysisActivity : ComponentActivity() {
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text("VIP X • تحليل الجسم والمعاينة ثلاثية الأبعاد", style = MaterialTheme.typography.titleLarge)
-                    Text("اختر مصدر التحليل. التقاط الشاشة يتطلب موافقة Android في كل جلسة؛ لا تُرسم أي طبقة فوق التطبيق أو الفيديو الأصلي. الصور والفيديو والكاميرا تُحلل داخل VIP X.")
+                    Text("اختر مصدر التحليل. تركيب الملابس فوق البث يتطلب إذن الظهور فوق التطبيقات وموافقة مشاركة الشاشة من Android في كل جلسة. الإطارات تعالج محلياً ولا تُحفظ أو تُرسل؛ وقد تمنع التطبيقات المحمية الالتقاط.")
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         FilterChip(selected = mode == "screen", onClick = { mode = "screen" }, label = { Text("الشاشة") })
                         FilterChip(selected = mode == "camera", onClick = { mode = "camera" }, label = { Text("الكاميرا") })
@@ -63,6 +63,7 @@ class BodyAnalysisActivity : ComponentActivity() {
                             ScreenContentAnalysisPanel(
                                 selectedGarmentColorHex = color,
                                 selectedGarmentStyle = style,
+                                garmentEnabled = true,
                                 autoStartRequest = screenStartRequest,
                                 onBodyAnalysis = {}
                             )
