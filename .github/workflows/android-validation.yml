@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/vipx-live-grid
+      - integration/vipx-live-clothing-broadcast
   pull_request:
     branches:
       - feature/vipx-live-grid
