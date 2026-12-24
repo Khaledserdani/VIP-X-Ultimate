@@ -57,10 +57,20 @@ internal object GarmentLiningGeometry {
     fun apply(meshes: List<TriangleMesh3D>, coverage: LiningCoverage): List<TriangleMesh3D> {
         val lining = meshes.mapNotNull { mesh ->
             if (mesh.sourceBone.startsWith("occluder-")) return@mapNotNull null
-            val isSleeve = mesh.sourceBone.contains("arm", ignoreCase = true) ||
-                mesh.sourceBone.contains("elbow", ignoreCase = true) ||
-                mesh.sourceBone.contains("wrist", ignoreCase = true) ||
-                mesh.sourceBone.contains("shoulder", ignoreCase = true)
+            // Strip the garment prefixes before matching anatomical bone names.
+            // A raw contains("arm") also matches the word "garment", which would
+            // incorrectly classify every garment panel (including the torso) as a sleeve.
+            val boneName = mesh.sourceBone
+                .removePrefix("lining-")
+                .removePrefix("garment-cloth-")
+                .removePrefix("garment-joint-")
+                .removePrefix("garment-")
+                .lowercase()
+            val isSleeve = boneName in setOf(
+                "leftupperarm", "leftforearm", "rightupperarm", "rightforearm",
+                "leftshoulder", "rightshoulder", "leftelbow", "rightelbow",
+                "leftwrist", "rightwrist"
+            )
             val include = when (coverage) {
                 LiningCoverage.FULL_OPAQUE,
                 LiningCoverage.OPAQUE_BASE_WITH_SHEER_OUTER_LAYER -> true
