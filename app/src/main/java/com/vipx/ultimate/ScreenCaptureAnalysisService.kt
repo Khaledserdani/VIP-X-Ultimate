@@ -373,7 +373,7 @@ internal class ScreenCaptureAnalysisService : Service() {
         if (showGarmentOverlay) Handler(mainLooper).post {
             val activeOverlay = overlayView
             if (garmentVertices != null) {
-                if (Vipx3DPreviewReadiness.isReady(previewGeometry, garment3DMeshes)) {
+                if (Vipx3DPreviewReadiness.isReady(previewGeometry, garment3DMeshes, garmentRig3D != null)) {
                     activeOverlay?.update3D(
                         garmentRig3D!!, overlayColorHex, overlayStyle, overlayLining, garment3DMeshes
                     )
