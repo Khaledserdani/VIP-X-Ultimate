@@ -24,8 +24,9 @@ internal data class PackedVipx3DGeometry(
 internal object Vipx3DPreviewReadiness {
     fun isReady(
         geometry: PackedVipx3DGeometry?,
-        meshes: List<TriangleMesh3D>?
-    ): Boolean = geometry != null && !meshes.isNullOrEmpty()
+        meshes: List<TriangleMesh3D>?,
+        hasRig: Boolean
+    ): Boolean = geometry != null && !meshes.isNullOrEmpty() && hasRig
 }
 
 internal object Vipx3DGeometryPacker {
