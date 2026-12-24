@@ -48,6 +48,35 @@ internal data class SheerGarmentPreset(
     }
 }
 
+/**
+ * Creates a separate opaque base surface from the existing tracked garment mesh.
+ * The source mesh remains the translucent outer fabric. Contoured inserts are
+ * intentionally not synthesized: they need garment-pattern-specific geometry.
+ */
+internal object GarmentLiningGeometry {
+    fun apply(meshes: List<TriangleMesh3D>, coverage: LiningCoverage): List<TriangleMesh3D> {
+        val lining = meshes.mapNotNull { mesh ->
+            if (mesh.sourceBone.startsWith("occluder-")) return@mapNotNull null
+            val isSleeve = mesh.sourceBone.contains("arm", ignoreCase = true) ||
+                mesh.sourceBone.contains("elbow", ignoreCase = true) ||
+                mesh.sourceBone.contains("wrist", ignoreCase = true) ||
+                mesh.sourceBone.contains("shoulder", ignoreCase = true)
+            val include = when (coverage) {
+                LiningCoverage.FULL_OPAQUE,
+                LiningCoverage.OPAQUE_BASE_WITH_SHEER_OUTER_LAYER -> true
+                LiningCoverage.OPAQUE_BODY_WITH_SHEER_SLEEVES -> !isSleeve
+                LiningCoverage.CONTOURED_OPAQUE_INSERTS -> false
+            }
+            if (include) mesh.copy(sourceBone = "lining-" + mesh.sourceBone) else null
+        }
+        // Draw the opaque base first; the original translucent fabric is drawn over it.
+        return lining + meshes
+    }
+
+    fun isImplemented(coverage: LiningCoverage): Boolean =
+        coverage != LiningCoverage.CONTOURED_OPAQUE_INSERTS
+}
+
 internal object SheerGarmentCatalog {
     val presets = listOf(
         SheerGarmentPreset(
