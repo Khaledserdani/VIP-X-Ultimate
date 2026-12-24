@@ -27,9 +27,10 @@ import androidx.media3.ui.PlayerView
 
 /**
  * Owns up to four independent stream players.
- * Player instances are not tied to an Activity lifecycle. When the grid is hidden,
- * muted previews are paused; a selected audible stream or a visible floating
- * PlayerView can keep its stream active. Access remains in-process only.
+ * Player instances are not tied to an Activity lifecycle. User-started streams
+ * continue while the grid is hidden; audio remains muted unless the user selects
+ * one stream, and video surfaces can detach/re-attach without stopping playback.
+ * Access remains in-process only.
  */
 class MultiStreamPlaybackService : Service() {
     inner class LocalBinder : Binder() {
