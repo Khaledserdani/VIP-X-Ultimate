@@ -71,14 +71,14 @@ class SheerGarmentCatalogTest {
             "garment-cloth-front",
             estimatedGeometry = true
         )
-        val sleeve = torso.copy(sourceBone = "garment-cloth-leftArm")
+        val sleeve = torso.copy(sourceBone = "garment-cloth-leftUpperArm")
         val result = GarmentLiningGeometry.apply(
             listOf(torso, sleeve),
             LiningCoverage.OPAQUE_BODY_WITH_SHEER_SLEEVES
         )
         assertTrue(result.any { it.sourceBone == "lining-garment-cloth-front" })
-        assertFalse(result.any { it.sourceBone == "lining-garment-cloth-leftArm" })
-        assertTrue(result.any { it.sourceBone == "garment-cloth-leftArm" })
+        assertFalse(result.any { it.sourceBone == "lining-garment-cloth-leftUpperArm" })
+        assertTrue(result.any { it.sourceBone == "garment-cloth-leftUpperArm" })
     }
 
     @Test fun contouredInsertCoverageIsNotClaimedAsImplemented() {
