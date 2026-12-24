@@ -1,6 +1,6 @@
 package com.vipx.ultimate
 
-/** Fashion metadata for sheer-look garments. Lining describes garment construction only; the preview never paints a blanket over source pixels. */
+/** Fashion metadata for sheer-look garments. Only coverage modes with generated lining meshes are reported as preview-ready. */
 internal enum class SheerGarmentStyle {
     CHIFFON_OVERLAY,
     TULLE_LAYERED,
@@ -167,10 +167,5 @@ internal object SheerGarmentCatalog {
         (presets + adultPresets + age21Presets).firstOrNull { it.id == id }
 
     fun validateForPreview(preset: SheerGarmentPreset): Boolean =
-        preset.lining in setOf(
-            LiningCoverage.FULL_OPAQUE,
-            LiningCoverage.OPAQUE_BODY_WITH_SHEER_SLEEVES,
-            LiningCoverage.OPAQUE_BASE_WITH_SHEER_OUTER_LAYER,
-            LiningCoverage.CONTOURED_OPAQUE_INSERTS
-        )
+        GarmentLiningGeometry.isImplemented(preset.lining)
 }
