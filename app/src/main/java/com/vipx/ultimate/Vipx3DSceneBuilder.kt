@@ -47,4 +47,19 @@ internal object Vipx3DSceneBuilder {
         BodyVolumeMeshBuilder3D.buildTorso(sections, 24, garmentEase, "garment-shell")?.let(garment::add)
         return Vipx3DScene(body, garment)
     }
+
+    /** Compose one canonical mesh list for both the in-app preview and floating overlay. */
+    fun composeOverlayMeshes(
+        scene: Vipx3DScene?,
+        clothMeshes: List<TriangleMesh3D>,
+        coverage: LiningCoverage
+    ): List<TriangleMesh3D> {
+        val bodyOccluders = scene?.bodyCollisionMeshes.orEmpty().map {
+            it.copy(sourceBone = "occluder-" + it.sourceBone)
+        }
+        return bodyOccluders + GarmentLiningGeometry.apply(
+            scene?.garmentMeshes.orEmpty() + clothMeshes,
+            coverage
+        )
+    }
 }
