@@ -142,6 +142,7 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
                 action = if (garmentEnabled) ScreenCaptureAnalysisService.ACTION_OVERLAY_ON else ScreenCaptureAnalysisService.ACTION_OVERLAY_OFF
                 putExtra(ScreenCaptureAnalysisService.EXTRA_GARMENT_COLOR, selectedGarmentColorHex)
                 putExtra(ScreenCaptureAnalysisService.EXTRA_GARMENT_STYLE, selectedGarmentStyle.name)
+                putExtra(ScreenCaptureAnalysisService.EXTRA_GARMENT_LINING, selectedGarmentLining.name)
             }
             runCatching { context.startService(overlayIntent) }
         }
