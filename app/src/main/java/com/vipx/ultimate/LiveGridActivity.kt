@@ -133,6 +133,7 @@ private fun LiveGridScreen(
     var authorization by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("أضف حتى أربعة بثوث لتشغيلها معاً داخل شبكة المعاينات.") }
     var audibleStream by remember { mutableStateOf<String?>(service?.selectedAudioStream()) }
+    var clothingAgentRequest by remember { mutableStateOf(0) }
 
     LaunchedEffect(Unit) {
         AuthorizationVault.pruneExpired(context)
@@ -281,6 +282,19 @@ private fun LiveGridScreen(
 
         Text(message, color = Color(0xFF9FB2C7), fontSize = 11.sp)
         Text(if (audibleStream == null) "الصوت: مكتوم • اختر بثاً لسماع صوته" else "الصوت يخرج من: ${streams.indexOfFirst { it.url == audibleStream } + 1}", color = GridAccent, fontSize = 11.sp)
+        OutlinedButton(
+            onClick = { clothingAgentRequest += 1 },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("تشغيل وكلاء الملابس على البث المباشر")
+        }
+        ScreenContentAnalysisPanel(
+            selectedGarmentColorHex = "#D9E7F2",
+            selectedGarmentStyle = SheerGarmentStyle.CHIFFON_OVERLAY,
+            garmentEnabled = true,
+            autoStartRequest = clothingAgentRequest,
+            onBodyAnalysis = { }
+        )
         LazyVerticalGrid(
             columns = GridCells.Fixed(2), modifier = Modifier.weight(1f).fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)
