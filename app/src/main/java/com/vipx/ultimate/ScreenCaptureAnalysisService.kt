@@ -373,10 +373,15 @@ internal class ScreenCaptureAnalysisService : Service() {
         if (showGarmentOverlay) Handler(mainLooper).post {
             val activeOverlay = overlayView
             if (garmentVertices != null) {
-                if (garmentRig3D != null) activeOverlay?.update3D(
-                    garmentRig3D, overlayColorHex, overlayStyle, overlayLining, garment3DMeshes
-                )
-                else activeOverlay?.update2D(garmentVertices, overlayColorHex, overlayStyle, garmentContour, garmentLegs)
+                if (Vipx3DPreviewReadiness.isReady(previewGeometry, garment3DMeshes)) {
+                    activeOverlay?.update3D(
+                        garmentRig3D!!, overlayColorHex, overlayStyle, overlayLining, garment3DMeshes
+                    )
+                } else {
+                    // Match the in-app preview: if 3D packing failed or meshes are absent,
+                    // both surfaces use the same tracked 2D fallback instead of rebuilding 3D.
+                    activeOverlay?.update2D(garmentVertices, overlayColorHex, overlayStyle, garmentContour, garmentLegs)
+                }
             } else {
                 // Remove stale garment pixels as soon as the body-tracking hold expires.
                 activeOverlay?.clear()
