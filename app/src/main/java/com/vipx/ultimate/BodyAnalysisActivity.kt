@@ -63,6 +63,7 @@ class BodyAnalysisActivity : ComponentActivity() {
                             ScreenContentAnalysisPanel(
                                 selectedGarmentColorHex = color,
                                 selectedGarmentStyle = style,
+                                garmentEnabled = true,
                                 autoStartRequest = screenStartRequest,
                                 onBodyAnalysis = {}
                             )
