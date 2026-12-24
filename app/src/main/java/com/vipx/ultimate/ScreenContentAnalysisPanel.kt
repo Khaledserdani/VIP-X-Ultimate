@@ -161,7 +161,7 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
             )
             Text(
                 if (running) "التجربة الحية تعمل تلقائياً فوق المحتوى المسموح"
-                else "اختر التصميم واضغط «اعتماد الاختيار»؛ يبدأ التشغيل تلقائياً بعد موافقات Android النظامية",
+                else "اختر التصميم من القائمة ثم اضغط «اعتماد التصميم وتشغيل التحليل والملابس»؛ يبدأ بعد موافقات Android النظامية",
                 color = Color(0xFF43E0C6)
             )
             OutlinedButton(
@@ -187,8 +187,8 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
             if (detected && garmentEnabled) {
                 Text("تم تتبع الجسم • القالب يبقى ثابتاً عند تعذر تحديث نقاط الجسم", color = Color(0xFF43E0C6))
                 Text("الملابس الافتراضية تتبع الجسم • الطبقة العائمة تعمل فوق التطبيقات", color = Color.White)
-                if (garment3DVertices != null && garment3DTriangles != null) {
-                    Vipx3DPreview(garment3DVertices, garment3DTriangles, selectedGarmentColorHex, selectedGarmentStyle, liningIndices = garmentLiningTriangles, outerIndices = garmentOuterTriangles, occluderIndices = garmentOccluderTriangles)
+                if (garment3DVertices?.isNotEmpty() == true && garment3DTriangles?.isNotEmpty() == true) {
+                    Vipx3DPreview(garment3DVertices!!, garment3DTriangles!!, selectedGarmentColorHex, selectedGarmentStyle, liningIndices = garmentLiningTriangles, outerIndices = garmentOuterTriangles, occluderIndices = garmentOccluderTriangles)
                 } else {
                     LiveGarmentPreview(garmentVertices, selectedGarmentColorHex, selectedGarmentStyle, garmentContour, garmentLegs)
                 }
