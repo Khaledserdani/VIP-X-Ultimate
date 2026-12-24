@@ -58,10 +58,11 @@ class Vipx3DGeometryPackerTest {
             Vec3(0.0, 0.0, 0.0), 0.1, "garment-torso"
         )!!
         val packed = Vipx3DGeometryPacker.pack(listOf(mesh))!!
-        assertTrue(Vipx3DPreviewReadiness.isReady(packed, listOf(mesh)))
-        assertFalse(Vipx3DPreviewReadiness.isReady(null, listOf(mesh)))
-        assertFalse(Vipx3DPreviewReadiness.isReady(packed, emptyList()))
-        assertFalse(Vipx3DPreviewReadiness.isReady(packed, null))
+        assertTrue(Vipx3DPreviewReadiness.isReady(packed, listOf(mesh), hasRig = true))
+        assertFalse(Vipx3DPreviewReadiness.isReady(null, listOf(mesh), hasRig = true))
+        assertFalse(Vipx3DPreviewReadiness.isReady(packed, emptyList(), hasRig = true))
+        assertFalse(Vipx3DPreviewReadiness.isReady(packed, null, hasRig = true))
+        assertFalse(Vipx3DPreviewReadiness.isReady(packed, listOf(mesh), hasRig = false))
     }
 
 }
