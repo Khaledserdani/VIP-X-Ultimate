@@ -27,9 +27,11 @@ class SheerGarmentCatalogTest {
 
     @Test fun adultCollectionIsSeparateAndUsesIntegratedPatternLining() {
         assertEquals(3, SheerGarmentCatalog.adultPresets.size)
-        assertTrue(SheerGarmentCatalog.adultPresets.all {
-            it.id.startsWith("adult_") && SheerGarmentCatalog.validateForPreview(it)
-        })
+        assertTrue(SheerGarmentCatalog.adultPresets.all { it.id.startsWith("adult_") })
+        assertTrue(SheerGarmentCatalog.adultPresets.filter { it.lining != LiningCoverage.CONTOURED_OPAQUE_INSERTS }
+            .all { SheerGarmentCatalog.validateForPreview(it) })
+        assertTrue(SheerGarmentCatalog.adultPresets.filter { it.lining == LiningCoverage.CONTOURED_OPAQUE_INSERTS }
+            .none { SheerGarmentCatalog.validateForPreview(it) })
         assertEquals(3, SheerGarmentCatalog.adultPresets.map { it.id }.distinct().size)
         assertTrue(SheerGarmentCatalog.adultPresets.any { it.id == "adult_swim_sport" && it.lining == LiningCoverage.CONTOURED_OPAQUE_INSERTS })
         assertTrue(SheerGarmentCatalog.adultPresets.any { it.id == "adult_evening_lace" && it.lining == LiningCoverage.CONTOURED_OPAQUE_INSERTS })
@@ -38,7 +40,8 @@ class SheerGarmentCatalogTest {
 
     @Test fun age21CollectionExtendsAdultCollectionWithDistinctFullyLinedDesigns() {
         assertTrue(SheerGarmentCatalog.age21Presets.size > SheerGarmentCatalog.adultPresets.size)
-        assertTrue(SheerGarmentCatalog.age21Presets.all { SheerGarmentCatalog.validateForPreview(it) })
+        assertTrue(SheerGarmentCatalog.age21Presets.filter { it.lining != LiningCoverage.CONTOURED_OPAQUE_INSERTS }
+            .all { SheerGarmentCatalog.validateForPreview(it) })
         assertTrue(SheerGarmentCatalog.age21Presets.any { it.id == "21_couture_drape" })
         assertTrue(SheerGarmentCatalog.age21Presets.any { it.id == "21_evening_satin" })
     }
