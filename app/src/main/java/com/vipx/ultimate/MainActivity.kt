@@ -90,6 +90,7 @@ class MainActivity : ComponentActivity() {
                     openMediaLibrary = { runWithNotificationPermission { startActivity(Intent(this, MediaLibraryActivity::class.java)) } },
                     openLiveGrid = { runWithNotificationPermission { startActivity(Intent(this, LiveGridActivity::class.java)) } },
                     openBodyAnalysis = { startActivity(Intent(this, BodyAnalysisActivity::class.java)) },
+                    openVipAssistant = { startActivity(Intent(this, CloudAssistantActivity::class.java)) },
                     openStream = { url, drm, license, authorization ->
                         runWithNotificationPermission {
                             startActivity(Intent(this, PlayerActivity::class.java)
@@ -121,6 +122,7 @@ private fun VipHome(
     openMediaLibrary: () -> Unit,
     openLiveGrid: () -> Unit,
     openBodyAnalysis: () -> Unit,
+    openVipAssistant: () -> Unit,
     openStream: (String, Boolean, String, String) -> Unit
 ) {
     val context = LocalContext.current
@@ -143,6 +145,16 @@ private fun VipHome(
             Text("VIP X", color = VipAccent, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
             Text("مساعد المشاهدة", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Black)
             Text("مشغّل بث مستقل وأدوات مجانية ضمن صلاحيات Android.", color = VipMuted, fontSize = 14.sp)
+
+            Card(colors = CardDefaults.cardColors(containerColor = VipPanel)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("فريق وكلاء VIP X والمساعد الذكي", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("تحليل المهمة وتنسيق الوكلاء محلياً، مع تنفيذ اختياري عبر خدمة إمكانية الوصول بعد تفعيلها يدوياً من إعدادات Android.", color = VipMuted, fontSize = 12.sp)
+                    Button(onClick = openVipAssistant, modifier = Modifier.fillMaxWidth()) {
+                        Text("فتح فريق الوكلاء")
+                    }
+                }
+            }
 
             Card(colors = CardDefaults.cardColors(containerColor = VipPanel)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
