@@ -48,4 +48,39 @@ class SheerGarmentCatalogTest {
         assertNotNull(preset)
         assertEquals(LiningCoverage.OPAQUE_BODY_WITH_SHEER_SLEEVES, preset!!.lining)
     }
+    @Test fun fullOpaqueCoverageCreatesSeparateLiningMeshes() {
+        val outer = TriangleMesh3D(
+            listOf(Vec3(0.0, 0.0, 0.0), Vec3(1.0, 0.0, 0.0), Vec3(0.0, 1.0, 0.0)),
+            listOf(intArrayOf(0, 1, 2)),
+            "garment-cloth-front",
+            estimatedGeometry = true
+        )
+        val result = GarmentLiningGeometry.apply(listOf(outer), LiningCoverage.FULL_OPAQUE)
+        assertEquals(2, result.size)
+        assertEquals("lining-garment-cloth-front", result.first().sourceBone)
+        assertEquals("garment-cloth-front", result.last().sourceBone)
+    }
+
+    @Test fun sheerSleeveCoverageLeavesArmMeshesWithoutOpaqueLining() {
+        val torso = TriangleMesh3D(
+            listOf(Vec3(0.0, 0.0, 0.0), Vec3(1.0, 0.0, 0.0), Vec3(0.0, 1.0, 0.0)),
+            listOf(intArrayOf(0, 1, 2)),
+            "garment-cloth-front",
+            estimatedGeometry = true
+        )
+        val sleeve = torso.copy(sourceBone = "garment-cloth-leftArm")
+        val result = GarmentLiningGeometry.apply(
+            listOf(torso, sleeve),
+            LiningCoverage.OPAQUE_BODY_WITH_SHEER_SLEEVES
+        )
+        assertTrue(result.any { it.sourceBone == "lining-garment-cloth-front" })
+        assertFalse(result.any { it.sourceBone == "lining-garment-cloth-leftArm" })
+        assertTrue(result.any { it.sourceBone == "garment-cloth-leftArm" })
+    }
+
+    @Test fun contouredInsertCoverageIsNotClaimedAsImplemented() {
+        assertFalse(GarmentLiningGeometry.isImplemented(LiningCoverage.CONTOURED_OPAQUE_INSERTS))
+        assertTrue(GarmentLiningGeometry.apply(emptyList(), LiningCoverage.CONTOURED_OPAQUE_INSERTS).isEmpty())
+    }
+
 }
