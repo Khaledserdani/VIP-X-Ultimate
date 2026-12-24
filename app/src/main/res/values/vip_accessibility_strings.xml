@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vip_accessibility_description">يقرأ النص الظاهر في التطبيق الذي تختاره فقط بعد تفعيل الموافقة داخل VIP X، ويتيح أوامر تنقل يدوية مثل الرجوع والتمرير والنقر على عنصر تحدده. لا يقرأ حقول كلمات المرور.</string>
+</resources>
