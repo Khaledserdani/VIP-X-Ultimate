@@ -192,7 +192,7 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
                 } else {
                     LiveGarmentPreview(garmentVertices, selectedGarmentColorHex, selectedGarmentStyle, garmentContour, garmentLegs)
                 }
-                Text("طبقة مبطنة وغير كاشفة • تظهر فوق التطبيقات بعد منح الأذونات", color = Color(0xFFA8B9CA))
+                Text("معاينة القماش تتبع الجسم • البطانة المعتمة الخاصة بكل تصميم غير منفذة بعد؛ لا تعتمد على هذه المعاينة كتغطية فعلية", color = Color(0xFFA8B9CA))
             } else if (detected) {
                 Text("تم تتبع منطقة الجسم. تركيب الملابس متوقف من الزر الرئيسي.", color = Color(0xFFA8B9CA))
             }
