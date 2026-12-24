@@ -37,7 +37,7 @@ import androidx.core.content.ContextCompat
  * This panel never attempts to start capture invisibly or reuse an old grant.
  */
 @Composable
-internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selectedGarmentStyle: SheerGarmentStyle, selectedGarmentLining: LiningCoverage, garmentEnabled: Boolean, autoStartRequest: Int, onBodyAnalysis: (String) -> Unit) {
+internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selectedGarmentStyle: SheerGarmentStyle, selectedGarmentLining: LiningCoverage = LiningCoverage.OPAQUE_BASE_WITH_SHEER_OUTER_LAYER, garmentEnabled: Boolean, autoStartRequest: Int, onBodyAnalysis: (String) -> Unit) {
     val context = LocalContext.current
     val activity = context as? ComponentActivity
     var running by remember { mutableStateOf(false) }
