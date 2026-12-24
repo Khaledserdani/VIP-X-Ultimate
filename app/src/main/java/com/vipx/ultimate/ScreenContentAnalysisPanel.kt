@@ -37,7 +37,7 @@ import androidx.core.content.ContextCompat
  * This panel never attempts to start capture invisibly or reuse an old grant.
  */
 @Composable
-internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selectedGarmentStyle: SheerGarmentStyle, garmentEnabled: Boolean, autoStartRequest: Int, onBodyAnalysis: (String) -> Unit) {
+internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selectedGarmentStyle: SheerGarmentStyle, selectedGarmentLining: LiningCoverage = LiningCoverage.OPAQUE_BASE_WITH_SHEER_OUTER_LAYER, garmentEnabled: Boolean, autoStartRequest: Int, onBodyAnalysis: (String) -> Unit) {
     val context = LocalContext.current
     val activity = context as? ComponentActivity
     var running by remember { mutableStateOf(false) }
@@ -65,6 +65,7 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
                 putExtra(ScreenCaptureAnalysisService.EXTRA_SHOW_OVERLAY, garmentEnabled)
                 putExtra(ScreenCaptureAnalysisService.EXTRA_GARMENT_COLOR, selectedGarmentColorHex)
                 putExtra(ScreenCaptureAnalysisService.EXTRA_GARMENT_STYLE, selectedGarmentStyle.name)
+                putExtra(ScreenCaptureAnalysisService.EXTRA_GARMENT_LINING, selectedGarmentLining.name)
             }
             ContextCompat.startForegroundService(context, serviceIntent)
             running = true
@@ -135,12 +136,13 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
         onDispose { runCatching { context.unregisterReceiver(receiver) } }
     }
 
-    LaunchedEffect(garmentEnabled, running, selectedGarmentColorHex, selectedGarmentStyle) {
+    LaunchedEffect(garmentEnabled, running, selectedGarmentColorHex, selectedGarmentStyle, selectedGarmentLining) {
         if (running) {
             val overlayIntent = Intent(context, ScreenCaptureAnalysisService::class.java).apply {
                 action = if (garmentEnabled) ScreenCaptureAnalysisService.ACTION_OVERLAY_ON else ScreenCaptureAnalysisService.ACTION_OVERLAY_OFF
                 putExtra(ScreenCaptureAnalysisService.EXTRA_GARMENT_COLOR, selectedGarmentColorHex)
                 putExtra(ScreenCaptureAnalysisService.EXTRA_GARMENT_STYLE, selectedGarmentStyle.name)
+                putExtra(ScreenCaptureAnalysisService.EXTRA_GARMENT_LINING, selectedGarmentLining.name)
             }
             runCatching { context.startService(overlayIntent) }
         }
@@ -192,7 +194,17 @@ internal fun ScreenContentAnalysisPanel(selectedGarmentColorHex: String, selecte
                 } else {
                     LiveGarmentPreview(garmentVertices, selectedGarmentColorHex, selectedGarmentStyle, garmentContour, garmentLegs)
                 }
-                Text("طبقة مبطنة وغير كاشفة • تظهر فوق التطبيقات بعد منح الأذونات", color = Color(0xFFA8B9CA))
+                Text(
+                    when {
+                        !GarmentLiningGeometry.isImplemented(selectedGarmentLining) ->
+                            "هذا التصميم يحتاج إدخالات بطانة محددة حسب الباترون؛ لم تُنشأ هندستها بعد"
+                        garment3DVertices?.isNotEmpty() == true && garment3DTriangles?.isNotEmpty() == true ->
+                            "طبقة البطانة الأساسية معروضة هندسياً وفق نوع التصميم • الأكمام الشفافة تبقى دون بطانة"
+                        else ->
+                            "التتبع يعمل بالمسار ثنائي الأبعاد الاحتياطي؛ لا تُرسم فيه بطانة مستقلة"
+                    },
+                    color = Color(0xFFA8B9CA)
+                )
             } else if (detected) {
                 Text("تم تتبع منطقة الجسم. تركيب الملابس متوقف من الزر الرئيسي.", color = Color(0xFFA8B9CA))
             }

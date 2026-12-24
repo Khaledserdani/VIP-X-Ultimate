@@ -55,6 +55,7 @@ internal class ScreenCaptureAnalysisService : Service() {
         const val EXTRA_SHOW_OVERLAY = "show_garment_overlay"
         const val EXTRA_GARMENT_COLOR = "garment_color"
         const val EXTRA_GARMENT_STYLE = "garment_style"
+        const val EXTRA_GARMENT_LINING = "garment_lining"
         const val EXTRA_BODY_TEAM_REPORT = "body_team_report"
         const val EXTRA_3D_LINING_TRIANGLES = "3d_lining_triangles"
         const val EXTRA_3D_OUTER_TRIANGLES = "3d_outer_triangles"
@@ -78,6 +79,7 @@ internal class ScreenCaptureAnalysisService : Service() {
     private var overlayManager: WindowManager? = null
     private var overlayColorHex = "#FFFFFF"
     private var overlayStyle = SheerGarmentStyle.CHIFFON_OVERLAY
+    private var overlayLining = LiningCoverage.OPAQUE_BASE_WITH_SHEER_OUTER_LAYER
     private val previewClothRuntime = Vipx3DClothRuntime(rows = 8, columns = 10)
     private val previewMotionTracker = PoseMotionEventTracker()
 
@@ -103,6 +105,9 @@ internal class ScreenCaptureAnalysisService : Service() {
                 overlayStyle = runCatching {
                     SheerGarmentStyle.valueOf(intent.getStringExtra(EXTRA_GARMENT_STYLE) ?: overlayStyle.name)
                 }.getOrDefault(overlayStyle)
+                overlayLining = runCatching {
+                    LiningCoverage.valueOf(intent.getStringExtra(EXTRA_GARMENT_LINING) ?: overlayLining.name)
+                }.getOrDefault(overlayLining)
                 showGarmentOverlay = projection != null && Settings.canDrawOverlays(this)
                 getSharedPreferences(LIVE_TRYON_PREFS, MODE_PRIVATE).edit()
                     .putBoolean(PREF_OVERLAY_ENABLED, showGarmentOverlay).apply()
@@ -155,6 +160,9 @@ internal class ScreenCaptureAnalysisService : Service() {
             Settings.canDrawOverlays(this)
         overlayColorHex = intent.getStringExtra(EXTRA_GARMENT_COLOR) ?: "#FFFFFF"
         overlayStyle = runCatching { SheerGarmentStyle.valueOf(intent.getStringExtra(EXTRA_GARMENT_STYLE) ?: SheerGarmentStyle.CHIFFON_OVERLAY.name) }.getOrDefault(SheerGarmentStyle.CHIFFON_OVERLAY)
+        overlayLining = runCatching {
+            LiningCoverage.valueOf(intent.getStringExtra(EXTRA_GARMENT_LINING) ?: LiningCoverage.OPAQUE_BASE_WITH_SHEER_OUTER_LAYER.name)
+        }.getOrDefault(LiningCoverage.OPAQUE_BASE_WITH_SHEER_OUTER_LAYER)
 
         try {
             val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
@@ -178,17 +186,19 @@ internal class ScreenCaptureAnalysisService : Service() {
                     val mesh = frame?.takeIf { it.hasReliablePose() }?.let { PoseGarmentRig.build(it) }
                     val rig3D = frame?.takeIf { it.hasReliablePose() }?.let { MediaPipeWorldRigAdapter.from(it) }
                     val motion = rig3D?.let { previewMotionTracker.update(it) }
-                    val previewGeometry = if (rig3D != null && motion != null) {
+                    val previewMeshes = if (rig3D != null && motion != null) {
                         runCatching {
-                            Vipx3DGeometryPacker.pack(
-                                previewClothRuntime.update(rig3D, motion.event),
-                                maxVertices = 12000
-                            )
+                            val scene = Vipx3DSceneBuilder.build(rig3D)
+                            val clothMeshes = previewClothRuntime.update(rig3D, motion.event)
+                            Vipx3DSceneBuilder.composeOverlayMeshes(scene, clothMeshes, overlayLining)
                         }.getOrNull()
                     } else {
                         previewClothRuntime.reset()
                         previewMotionTracker.reset()
                         null
+                    }
+                    val previewGeometry = previewMeshes?.let { meshes ->
+                        runCatching { Vipx3DGeometryPacker.pack(meshes, maxVertices = 12000) }.getOrNull()
                     }
                     val bodyTeamReport = if (frame != null && rig3D != null && motion != null) {
                         BodyAwareGarmentTeam.analyze(frame, rig3D, overlayStyle, motion)
@@ -245,7 +255,8 @@ internal class ScreenCaptureAnalysisService : Service() {
                         garmentLegs = if (vertices == null) emptyList() else lastGarmentLegs,
                         garmentRig3D = rig3D,
                         bodyTeamReport = bodyTeamReport,
-                        previewGeometry = previewGeometry
+                        previewGeometry = previewGeometry,
+                        garment3DMeshes = previewMeshes
                     )
                 },
                 onError = { error ->
@@ -356,12 +367,15 @@ internal class ScreenCaptureAnalysisService : Service() {
         garmentLegs: List<FloatArray> = emptyList(),
         garmentRig3D: ArticulatedRig3D? = null,
         bodyTeamReport: String = "",
-        previewGeometry: PackedVipx3DGeometry? = null
+        previewGeometry: PackedVipx3DGeometry? = null,
+        garment3DMeshes: List<TriangleMesh3D>? = null
     ) {
         if (showGarmentOverlay) Handler(mainLooper).post {
             val activeOverlay = overlayView
             if (garmentVertices != null) {
-                if (garmentRig3D != null) activeOverlay?.update3D(garmentRig3D, overlayColorHex, overlayStyle)
+                if (garmentRig3D != null) activeOverlay?.update3D(
+                    garmentRig3D, overlayColorHex, overlayStyle, overlayLining, garment3DMeshes
+                )
                 else activeOverlay?.update2D(garmentVertices, overlayColorHex, overlayStyle, garmentContour, garmentLegs)
             } else {
                 // Remove stale garment pixels as soon as the body-tracking hold expires.

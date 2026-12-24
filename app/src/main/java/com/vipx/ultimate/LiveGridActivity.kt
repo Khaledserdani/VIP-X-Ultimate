@@ -311,6 +311,7 @@ private fun LiveGridScreen(
         ScreenContentAnalysisPanel(
             selectedGarmentColorHex = selectedGarmentPreset.color.hex,
             selectedGarmentStyle = selectedGarmentPreset.style,
+            selectedGarmentLining = selectedGarmentPreset.lining,
             garmentEnabled = true,
             autoStartRequest = clothingAgentRequest,
             onBodyAnalysis = { }
