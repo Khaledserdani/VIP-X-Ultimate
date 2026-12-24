@@ -20,6 +20,14 @@ internal data class PackedVipx3DGeometry(
     val occluderTriangles: IntArray
 )
 
+/** A 3D overlay is ready only when the in-app renderer has a packed scene too. */
+internal object Vipx3DPreviewReadiness {
+    fun isReady(
+        geometry: PackedVipx3DGeometry?,
+        meshes: List<TriangleMesh3D>?
+    ): Boolean = geometry != null && !meshes.isNullOrEmpty()
+}
+
 internal object Vipx3DGeometryPacker {
     /** Pack multiple meshes into one bounded mesh for the renderer and Android broadcast. */
     fun pack(meshes: List<TriangleMesh3D>, maxVertices: Int = 65535): PackedVipx3DGeometry? {
