@@ -278,15 +278,12 @@ class MultiStreamPlaybackService : Service() {
 
     private fun updatePlaybackState(url: String) {
         val player = players[url] ?: return
-        val hasVisibleOutput = gridPlayerViews[url]?.isNotEmpty() == true && gridVisible ||
-            attachedPlayerViews[url].orEmpty().any { view ->
-                // Floating overlay PlayerViews remain active independently of the grid Activity.
-                view !in gridPlayerViews[url].orEmpty()
-            }
-        val selectedAudibleStream = url == audioStreamUrl && hasAudioFocus
-        // Keep visible previews running and preserve explicitly selected audio.
-        // Pause hidden, muted previews to avoid needless decoding/network buffering.
-        player.playWhenReady = hasVisibleOutput || selectedAudibleStream
+        // Live streams are user-started sessions: keep their timeline advancing when
+        // the user navigates away from the grid or opens another VIP X screen.
+        // Grid/floating PlayerViews may detach, but the foreground media service owns
+        // the players until the user explicitly stops/removes a stream.
+        // Audio remains separately muted/selected by applyPreviewVolumes().
+        player.playWhenReady = true
     }
 
     private fun updateAllPlaybackStates() {
