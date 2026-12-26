@@ -424,6 +424,7 @@ private fun StreamPreview(
     var state by remember(entry.url, service) { mutableStateOf("بانتظار خدمة التشغيل…") }
     var readinessPercent by remember(entry.url, service) { mutableIntStateOf(0) }
     var videoContinuityPercent by remember(entry.url, service) { mutableIntStateOf(0) }
+    var videoContinuitySeconds by remember(entry.url, service) { mutableIntStateOf(0) }
 
     LaunchedEffect(entry.url, service) {
         if (service != null) {
@@ -470,6 +471,7 @@ private fun StreamPreview(
                 isPlaying = isActuallyPlaying,
                 hasVisibleOutput = hasVisibleOutput
             )
+            videoContinuitySeconds = continuityTracker.elapsedSeconds(now).toInt()
             delay(500)
         }
     }
@@ -576,7 +578,7 @@ private fun StreamPreview(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("ثبات الصورة • 60 ثانية", color = Color(0xFF9FB2C7), fontSize = 9.sp)
             Text(
-                if (videoContinuityPercent == 100) "اجتاز المدة" else "$videoContinuityPercent%",
+                if (videoContinuityPercent == 100) "اجتاز • 60/60 ثانية" else "$videoContinuitySeconds/60 ثانية",
                 color = if (videoContinuityPercent == 100) GridAccent else Color(0xFF9FB2C7),
                 fontSize = 9.sp
             )
