@@ -199,7 +199,18 @@ class MultiStreamPlaybackService : Service() {
     @Synchronized
     fun hasVisibleGridOutput(url: String): Boolean {
         val player = players[url] ?: return false
-        return gridVisible && gridPlayerViews[url].orEmpty().any { it.player === player }
+        // A registered PlayerView is not necessarily on-screen: Compose can retain
+        // an AndroidView while its Activity is stopped or the view is being detached.
+        // Count output as visible only while the actual surface host is attached,
+        // laid out, visible, and still bound to this exact service-owned player.
+        return gridVisible && gridPlayerViews[url].orEmpty().any { view ->
+            view.player === player &&
+                view.isAttachedToWindow &&
+                view.width > 0 &&
+                view.height > 0 &&
+                view.visibility == android.view.View.VISIBLE &&
+                view.alpha > 0f
+        }
     }
 
     @Synchronized
