@@ -16,6 +16,9 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.ByteArrayDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.mediacodec.MediaCodecInfo as Media3CodecInfo
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
@@ -158,6 +161,56 @@ class ExoPlayerSurfaceAcceptanceInstrumentedTest {
         } finally {
             runCatching { scenario.onActivity { player?.release() } }
             scenario.close()
+        }
+    }
+
+    @Test
+    fun unavailableVideoDecoderRaisesExoPlayerDecoderFailure() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val fixture = createDeterministicVideoFixture(context.cacheDir)
+        val failed = CountDownLatch(1)
+        val decoderError = arrayOfNulls<PlaybackException>(1)
+        val scenario = ActivityScenario.launch(PlaybackSurfaceTestActivity::class.java)
+        var player: ExoPlayer? = null
+        try {
+            scenario.onActivity { activity ->
+                val view = PlayerView(activity).apply { useController = false }
+                val source = DataSource.Factory { ByteArrayDataSource(fixture) }
+                val noDecoders = object : MediaCodecSelector {
+                    override fun getDecoderInfos(
+                        mimeType: String,
+                        requiresSecureDecoder: Boolean,
+                        requiresTunnelingDecoder: Boolean
+                    ): List<Media3CodecInfo> = emptyList()
+                    override fun getPassthroughDecoderInfo(): Media3CodecInfo? = null
+                }
+                val renderers = DefaultRenderersFactory(activity).setMediaCodecSelector(noDecoders)
+                val created = ExoPlayer.Builder(activity, renderers)
+                    .setMediaSourceFactory(DefaultMediaSourceFactory(source))
+                    .build()
+                created.addListener(object : Player.Listener {
+                    override fun onPlayerError(playbackException: PlaybackException) {
+                        decoderError[0] = playbackException
+                        failed.countDown()
+                    }
+                })
+                view.player = created
+                activity.attachPlayerView(view)
+                player = created
+                created.setMediaItem(MediaItem.fromUri(Uri.parse("vipx-test://fixture/no-decoder.mp4")))
+                created.prepare()
+                created.play()
+            }
+            assertTrue("ExoPlayer did not report the deliberately unavailable video decoder", failed.await(15, TimeUnit.SECONDS))
+            assertTrue(
+                "Expected a decoder initialization/selection error, got " + decoderError[0]?.errorCodeName,
+                decoderError[0]?.errorCodeName?.contains("DECODER", ignoreCase = true) == true
+            )
+            Log.i("VIPX_SURFACE_ACCEPTANCE", "negative_decoder_error=" + decoderError[0]?.errorCodeName)
+        } finally {
+            runCatching { scenario.onActivity { player?.release() } }
+            scenario.close()
+            fixture.fill(0)
         }
     }
 
