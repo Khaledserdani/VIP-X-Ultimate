@@ -30,6 +30,7 @@ import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicBoolean
 
 @RunWith(AndroidJUnit4::class)
 @OptIn(UnstableApi::class)
@@ -38,7 +39,10 @@ class ExoPlayerSurfaceAcceptanceInstrumentedTest {
     fun visiblePlayerViewReceivesAdvancingFramesForSixtyContinuousSeconds() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val fixture = createDeterministicVideoFixture(context.cacheDir)
+        val start = SystemClock.elapsedRealtime()
         val firstFrame = CountDownLatch(1)
+        val visibleState = AtomicBoolean(false)
+        val playingState = AtomicBoolean(false)
         val renderedFrames = AtomicLong(0L)
         val firstFrameAt = AtomicLong(0L)
         val error = arrayOfNulls<PlaybackException>(1)
@@ -84,14 +88,16 @@ class ExoPlayerSurfaceAcceptanceInstrumentedTest {
             }
 
             val tracker = VideoContinuityTracker()
-            val start = SystemClock.elapsedRealtime()
             val firstLatency = firstFrameAt.get() - start
             val deadline = start + 85_000L
             while (SystemClock.elapsedRealtime() < deadline && tracker.elapsedSeconds(SystemClock.elapsedRealtime()) < 60L) {
                 val now = SystemClock.elapsedRealtime()
                 val count = renderedFrames.get().coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-                val visible = view.isAttachedToWindow && view.isShown && view.width > 0 && view.height > 0 && view.player === activePlayer
-                tracker.update(now, count, activePlayer.isPlaying, visible)
+                scenario.onActivity {
+                    visibleState.set(view.isAttachedToWindow && view.isShown && view.width > 0 && view.height > 0 && view.player === activePlayer)
+                    playingState.set(activePlayer.isPlaying)
+                }
+                tracker.update(now, count, playingState.get(), visibleState.get())
                 assertNull("Playback failed during the acceptance window", error[0])
                 Thread.sleep(250L)
             }
@@ -108,7 +114,7 @@ class ExoPlayerSurfaceAcceptanceInstrumentedTest {
             assertTrue("Visible rendered output did not remain continuous for 60 seconds:\n" + report, continuousSeconds >= 60L)
             assertTrue("No rendered video frame batches were observed:\n" + report, renderedFrames.get() > 0L)
         } finally {
-            player?.release()
+            runCatching { scenario.onActivity { player?.release() } }
             scenario.close()
             fixture.fill(0)
         }
@@ -143,10 +149,10 @@ class ExoPlayerSurfaceAcceptanceInstrumentedTest {
                 created.play()
             }
             assertTrue("Audio fixture did not become ready", ready.await(10, TimeUnit.SECONDS))
-            assertNull("Audio-only source unexpectedly exposed a video format", player?.videoFormat)
+            scenario.onActivity { assertNull("Audio-only source unexpectedly exposed a video format", player?.videoFormat) }
             assertFalse("Audio-only source rendered a video frame", firstFrame.await(1, TimeUnit.SECONDS))
         } finally {
-            player?.release()
+            runCatching { scenario.onActivity { player?.release() } }
             scenario.close()
         }
     }
