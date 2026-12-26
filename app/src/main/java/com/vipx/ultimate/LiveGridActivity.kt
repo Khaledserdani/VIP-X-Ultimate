@@ -379,7 +379,9 @@ private fun LiveGridScreen(
                             // Move this entry out of the preview grid before opening the full player.
                             val sessionKey = entry.url
                             val sessionAuth = sessionAuthorization[sessionKey].orEmpty()
-                            service?.stopStream(sessionKey)
+                            // Keep the service-owned ExoPlayer alive. PlayerActivity attaches
+                            // its full-screen surface to this same instance instead of creating
+                            // a second playback engine and restarting the stream.
                             if (audibleStream == sessionKey) audibleStream = null
                             streams.remove(entry)
                             sessionAuthorization.remove(sessionKey)
