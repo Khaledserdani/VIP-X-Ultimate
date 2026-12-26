@@ -502,9 +502,10 @@ private fun StreamPreview(
                 }
             }
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                // Media3 has already applied its load-error retry policy before this terminal callback.
-                // The service releases terminally failed players; never keep a stale view reference.
-                player = null
+                // The service may retain this exact player for a bounded transient-network retry.
+                // Keep observing it while the service owns it; terminal failures have already
+                // removed it from the service map and therefore resolve to null here.
+                player = service?.playerFor(entry.url)
                 val code = error.errorCodeName.uppercase()
                 state = when {
                     "NETWORK" in code || "TIMEOUT" in code ->
