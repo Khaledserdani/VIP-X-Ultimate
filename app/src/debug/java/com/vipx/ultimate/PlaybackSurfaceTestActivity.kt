@@ -18,6 +18,7 @@ class PlaybackSurfaceTestActivity : Activity() {
         root.addView(view, FrameLayout.LayoutParams(-1, -1))
     }
     fun detachPlayerView(view: PlayerView) {
+        view.player = null
         root.removeView(view)
     }
 }
