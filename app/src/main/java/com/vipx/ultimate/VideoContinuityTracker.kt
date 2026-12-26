@@ -21,12 +21,28 @@ internal class VideoContinuityTracker(
         isPlaying: Boolean,
         hasVisibleOutput: Boolean
     ): Int {
-        if (!isPlaying || !hasVisibleOutput) {
+        if (!isPlaying || !hasVisibleOutput || renderedFrameCount < 0) {
             reset(renderedFrameCount)
             return 0
         }
 
         val lastFrameAt = lastRenderedFrameAtMs
+        if (lastFrameAt != null && nowMs < lastFrameAt) {
+            // The caller's clock must be monotonic (elapsedRealtime on Android).
+            // A rollback invalidates the previous continuity window.
+            reset(renderedFrameCount)
+            return 0
+        }
+
+        if (renderedFrameCount < previousRenderedFrameCount) {
+            // Renderer counters can restart after renderer/codec replacement.
+            // Treat the first observed frame in the new counter epoch as a new start.
+            previousRenderedFrameCount = renderedFrameCount
+            lastRenderedFrameAtMs = if (renderedFrameCount > 0) nowMs else null
+            continuityStartedAtMs = if (renderedFrameCount > 0) nowMs else null
+            return 0
+        }
+
         if (renderedFrameCount > previousRenderedFrameCount && renderedFrameCount > 0) {
             if (lastFrameAt == null || nowMs - lastFrameAt > maxFrameGapMs) {
                 continuityStartedAtMs = nowMs
@@ -40,14 +56,21 @@ internal class VideoContinuityTracker(
         }
 
         val startedAt = continuityStartedAtMs ?: return 0
+        if (!hasFreshOutput(nowMs)) return 0
         return (((nowMs - startedAt) * 100L) / requiredDurationMs)
             .coerceIn(0L, 100L).toInt()
     }
 
-    /** Whole elapsed seconds in the current uninterrupted rendered-output window. */
+    /** Whole elapsed seconds, but only while the most recent rendered frame is fresh. */
     fun elapsedSeconds(nowMs: Long): Long {
         val startedAt = continuityStartedAtMs ?: return 0L
+        if (!hasFreshOutput(nowMs) || nowMs < startedAt) return 0L
         return ((nowMs - startedAt) / 1_000L).coerceIn(0L, requiredDurationMs / 1_000L)
+    }
+
+    private fun hasFreshOutput(nowMs: Long): Boolean {
+        val lastFrameAt = lastRenderedFrameAtMs ?: return false
+        return nowMs >= lastFrameAt && nowMs - lastFrameAt <= maxFrameGapMs
     }
 
     private fun reset(renderedFrameCount: Int) {

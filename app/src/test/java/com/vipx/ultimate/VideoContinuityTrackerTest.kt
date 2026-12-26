@@ -59,6 +59,32 @@ class VideoContinuityTrackerTest {
     }
 
     @Test
+    fun elapsedTimeCannotPassWhenTheLastRenderedFrameIsStale() {
+        val tracker = VideoContinuityTracker()
+        for (time in 1_000L..61_000L step 1_000L) {
+            tracker.update(time, (time / 1_000L).toInt(), true, true)
+        }
+
+        assertEquals(60L, tracker.elapsedSeconds(61_000L))
+        // A frozen renderer just after the nominal 60-second mark must not pass.
+        assertEquals(0L, tracker.elapsedSeconds(62_501L))
+        assertEquals(0, tracker.update(62_501L, 61, true, true))
+    }
+
+    @Test
+    fun rendererCounterRollbackStartsANewContinuityWindow() {
+        val tracker = VideoContinuityTracker()
+        assertEquals(0, tracker.update(1_000L, 100, true, true))
+        assertEquals(1, tracker.update(2_000L, 130, true, true))
+
+        // Simulate ExoPlayer/codec counter reset while output continues.
+        assertEquals(0, tracker.update(2_100L, 1, true, true))
+        assertEquals(0L, tracker.elapsedSeconds(2_100L))
+        assertEquals(1, tracker.update(3_100L, 31, true, true))
+        assertEquals(1L, tracker.elapsedSeconds(3_100L))
+    }
+
+    @Test
     fun resetsWhenRenderedFrameCountStopsIncreasingForTooLong() {
         val tracker = VideoContinuityTracker()
         assertEquals(0, tracker.update(1_000, 1, true, true))
