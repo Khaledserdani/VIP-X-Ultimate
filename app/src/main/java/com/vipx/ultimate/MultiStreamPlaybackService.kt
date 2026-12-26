@@ -4,14 +4,12 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.app.Service
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
 import android.content.Intent
-import android.content.pm.ServiceInfo
 import android.net.Uri
 import android.os.Binder
 import android.os.Build
@@ -21,6 +19,10 @@ import androidx.media3.common.C
 import androidx.media3.common.AudioAttributes as Media3AudioAttributes
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.CommandButton
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
@@ -38,12 +40,15 @@ internal fun shouldKeepLiveStreamPlaying(
     hasAudioFocus: Boolean
 ): Boolean = hasVisiblePlayerView || (isSelectedAudioStream && hasAudioFocus)
 
-class MultiStreamPlaybackService : Service() {
+@OptIn(UnstableApi::class)
+class MultiStreamPlaybackService : MediaSessionService() {
     inner class LocalBinder : Binder() {
         fun service(): MultiStreamPlaybackService = this@MultiStreamPlaybackService
     }
 
     private val binder = LocalBinder()
+    private var mediaSession: MediaSession? = null
+    private var mediaSessionStreamUrl: String? = null
     private val players = linkedMapOf<String, ExoPlayer>()
     private val retryHandler = Handler(Looper.getMainLooper())
     private val networkRetryCounts = mutableMapOf<String, Int>()
@@ -62,11 +67,53 @@ class MultiStreamPlaybackService : Service() {
     private var hasAudioFocus = false
     private var focusRequestActive = false
     private var audioDucked = false
-    private var isForeground = false
     private val streamsChangedListeners = linkedSetOf<() -> Unit>()
     private var audioSelectionChangedListener: ((String?) -> Unit)? = null
 
-    override fun onBind(intent: Intent?): IBinder = binder
+    override fun onBind(intent: Intent?): IBinder? =
+        if (intent?.action == "androidx.media3.session.MediaSessionService") super.onBind(intent)
+        else binder
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
+        mediaSession
+
+    private val mediaSessionCallback = object : MediaSession.Callback {
+        override fun onPlayerInteractionFinished(
+            session: MediaSession,
+            controllerInfo: MediaSession.ControllerInfo,
+            playerCommands: Player.Commands
+        ) {
+            if (playerCommands.contains(Player.COMMAND_STOP)) {
+                mediaSessionStreamUrl?.let(::stopStream)
+            }
+        }
+    }
+
+    private fun updateMediaSessionTarget() {
+        val targetUrl = audioStreamUrl?.takeIf { players.containsKey(it) } ?: players.keys.firstOrNull()
+        val targetPlayer = targetUrl?.let(players::get)
+        if (targetUrl == null || targetPlayer == null) {
+            mediaSession?.release()
+            mediaSession = null
+            mediaSessionStreamUrl = null
+            return
+        }
+        val current = mediaSession
+        if (current == null) {
+            val stopButton = CommandButton.Builder(CommandButton.ICON_STOP)
+                .setDisplayName("إيقاف")
+                .setPlayerCommand(Player.COMMAND_STOP)
+                .build()
+            mediaSession = MediaSession.Builder(this, targetPlayer)
+                .setCallback(mediaSessionCallback)
+                .setMediaButtonPreferences(listOf(stopButton))
+                .build()
+            mediaSessionStreamUrl = targetUrl
+        } else if (mediaSessionStreamUrl != targetUrl) {
+            current.setPlayer(targetPlayer)
+            mediaSessionStreamUrl = targetUrl
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -89,9 +136,8 @@ class MultiStreamPlaybackService : Service() {
             stopAll()
             return START_NOT_STICKY
         }
-        // Promote only after playStream has installed a real player; a bound/empty service
-        // must not leave a misleading foreground notification running.
-        return START_NOT_STICKY
+        // Let MediaSessionService process platform media-button intents.
+        return super.onStartCommand(intent, flags, startId)
     }
 
     @Synchronized
@@ -156,17 +202,18 @@ class MultiStreamPlaybackService : Service() {
             player.repeatMode = Player.REPEAT_MODE_OFF
             player.setMediaItem(item)
             players[url] = player
+            updateMediaSessionTarget()
             player.prepare()
             player.playWhenReady = true
             // A bound-only service may have lost its started state after the last
             // stream stopped or failed. Re-start it before foreground promotion so
             // restored streams and manual retries share a valid service lifecycle.
             startService(Intent(this, MultiStreamPlaybackService::class.java))
-            startAsForeground()
             updateNotification()
             notifyStreamsChanged()
         } catch (error: Throwable) {
             if (players[url] === player) players.remove(url)
+            updateMediaSessionTarget()
             player.release()
             if (audioStreamUrl == url) audioStreamUrl = null
             if (players.isEmpty()) stopPlaybackService()
@@ -360,6 +407,7 @@ class MultiStreamPlaybackService : Service() {
             audioStreamUrl = null
             applyPreviewVolumes()
             abandonPreviewAudioFocus()
+            updateMediaSessionTarget()
             updateAllPlaybackStates()
             notifyAudioSelectionChanged()
             return true
@@ -368,11 +416,13 @@ class MultiStreamPlaybackService : Service() {
             audioStreamUrl = null
             applyPreviewVolumes()
             abandonPreviewAudioFocus()
+            updateMediaSessionTarget()
             updateAllPlaybackStates()
             notifyAudioSelectionChanged()
             return false
         }
         audioStreamUrl = url
+        updateMediaSessionTarget()
         applyPreviewVolumes()
         updateAllPlaybackStates()
         notifyAudioSelectionChanged()
@@ -424,6 +474,7 @@ class MultiStreamPlaybackService : Service() {
                 audioDucked = false
                 applyPreviewVolumes()
                 abandonPreviewAudioFocus()
+                updateMediaSessionTarget()
                 updateAllPlaybackStates()
                 notifyAudioSelectionChanged()
             }
@@ -449,6 +500,7 @@ class MultiStreamPlaybackService : Service() {
         networkRetryCounts.remove(url)
         val removedPlayer = players.remove(url)
         fullScreenPlayerViews.remove(url)
+        updateMediaSessionTarget()
         if (audioStreamUrl == url) {
             audioStreamUrl = null
             abandonPreviewAudioFocus()
@@ -468,6 +520,9 @@ class MultiStreamPlaybackService : Service() {
         pendingRetries.clear()
         networkRetryCounts.clear()
         val removedPlayers = players.values.toList()
+        mediaSession?.release()
+        mediaSession = null
+        mediaSessionStreamUrl = null
         players.clear()
         fullScreenPlayerViews.clear()
         audioStreamUrl = null
@@ -522,6 +577,7 @@ class MultiStreamPlaybackService : Service() {
         networkRetryCounts.remove(url)
         players.remove(url)
         fullScreenPlayerViews.remove(url)
+        updateMediaSessionTarget()
         if (audioStreamUrl == url) {
             audioStreamUrl = null
             abandonPreviewAudioFocus()
@@ -535,21 +591,8 @@ class MultiStreamPlaybackService : Service() {
     }
 
     private fun stopPlaybackService() {
-        if (isForeground) {
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            isForeground = false
-        }
+        getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
         stopSelf()
-    }
-
-    private fun startAsForeground() {
-        val notification = buildNotification()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
-        }
-        isForeground = true
     }
 
     private fun updateNotification() {
@@ -587,6 +630,9 @@ class MultiStreamPlaybackService : Service() {
         pendingRetries.clear()
         networkRetryCounts.clear()
         val remainingPlayers = players.values.toList()
+        mediaSession?.release()
+        mediaSession = null
+        mediaSessionStreamUrl = null
         players.clear()
         fullScreenPlayerViews.clear()
         audioStreamUrl = null
@@ -597,10 +643,7 @@ class MultiStreamPlaybackService : Service() {
         audioSelectionChangedListener = null
         detachAllPlayerViews()
         remainingPlayers.forEach { it.release() }
-        if (isForeground) {
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            isForeground = false
-        }
+        getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
         super.onDestroy()
     }
 
