@@ -30,6 +30,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import kotlinx.coroutines.delay
 
 private val GridBg = Color(0xFF07111F)
 private val GridPanel = Color(0xFF122238)
@@ -134,9 +135,29 @@ private fun LiveGridScreen(
     var licenseUrl by remember { mutableStateOf("") }
     var authorization by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("أضف حتى أربعة بثوث لتشغيلها معاً داخل شبكة المعاينات.") }
+    var overallOperationalPercent by remember { mutableIntStateOf(0) }
     var audibleStream by remember { mutableStateOf<String?>(service?.selectedAudioStream()) }
     var clothingAgentRequest by remember { mutableStateOf(0) }
     var selectedGarmentPreset by remember { mutableStateOf(SheerGarmentCatalog.presets.first()) }
+
+    LaunchedEffect(service, streams.size) {
+        while (true) {
+            val entries = streams.toList()
+            val values = entries.map { entry ->
+                val activePlayer = service?.playerFor(entry.url)
+                when {
+                    activePlayer == null || activePlayer.playerError != null -> 0
+                    activePlayer.playbackState == Player.STATE_BUFFERING -> 40
+                    activePlayer.playbackState == Player.STATE_READY && activePlayer.isPlaying -> 100
+                    activePlayer.playbackState == Player.STATE_READY -> 85
+                    activePlayer.playbackState == Player.STATE_IDLE -> 15
+                    else -> 0
+                }
+            }
+            overallOperationalPercent = if (values.isEmpty()) 0 else values.average().toInt()
+            delay(500)
+        }
+    }
 
     LaunchedEffect(Unit) {
         AuthorizationVault.pruneExpired(context)
@@ -284,6 +305,22 @@ private fun LiveGridScreen(
         }
 
         Text(message, color = Color(0xFF9FB2C7), fontSize = 11.sp)
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("مؤشر عمل VIP X", color = GridAccent, fontSize = 12.sp)
+                Text("$overallOperationalPercent%", color = Color.White, fontSize = 12.sp)
+            }
+            LinearProgressIndicator(
+                progress = overallOperationalPercent / 100f,
+                modifier = Modifier.fillMaxWidth(),
+                color = GridAccent,
+                trackColor = GridPanel
+            )
+            Text(
+                if (streams.isEmpty()) "لا توجد بثوث نشطة" else "النسبة محسوبة من حالات مشغلات Media3 الفعلية؛ 100% يعني أن جميع البثوث المدرجة وصلت إلى READY وتعمل.",
+                color = Color(0xFF9FB2C7), fontSize = 9.sp
+            )
+        }
         Text(if (audibleStream == null) "الصوت: مكتوم • اختر بثاً لسماع صوته" else "الصوت يخرج من: ${streams.indexOfFirst { it.url == audibleStream } + 1}", color = GridAccent, fontSize = 11.sp)
         Text("اختر تصميم الملابس للبث المباشر", color = GridAccent, fontSize = 13.sp)
         Row(
@@ -385,6 +422,7 @@ private fun StreamPreview(
 ) {
     var player by remember(entry.url, service) { mutableStateOf<ExoPlayer?>(null) }
     var state by remember(entry.url, service) { mutableStateOf("بانتظار خدمة التشغيل…") }
+    var readinessPercent by remember(entry.url, service) { mutableIntStateOf(0) }
 
     LaunchedEffect(entry.url, service) {
         if (service != null) {
@@ -409,6 +447,21 @@ private fun StreamPreview(
         }
         observedService?.addStreamsChangedListener(listener)
         onDispose { observedService?.removeStreamsChangedListener(listener) }
+    }
+
+    LaunchedEffect(player) {
+        while (true) {
+            val activePlayer = player
+            readinessPercent = when {
+                activePlayer == null || activePlayer.playerError != null -> 0
+                activePlayer.playbackState == Player.STATE_BUFFERING -> 40
+                activePlayer.playbackState == Player.STATE_READY && activePlayer.isPlaying -> 100
+                activePlayer.playbackState == Player.STATE_READY -> 85
+                activePlayer.playbackState == Player.STATE_IDLE -> 15
+                else -> 0
+            }
+            delay(500)
+        }
     }
 
     DisposableEffect(player) {
@@ -488,5 +541,15 @@ private fun StreamPreview(
             onRelease = { view -> service?.detachGridPlayerView(entry.url, view) }
         )
         Text(state, color = GridAccent, fontSize = 10.sp)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("جاهزية البث", color = Color(0xFF9FB2C7), fontSize = 9.sp)
+            Text("$readinessPercent%", color = if (readinessPercent == 100) GridAccent else Color(0xFF9FB2C7), fontSize = 9.sp)
+        }
+        LinearProgressIndicator(
+            progress = readinessPercent / 100f,
+            modifier = Modifier.fillMaxWidth(),
+            color = GridAccent,
+            trackColor = GridBg
+        )
     }
 }
