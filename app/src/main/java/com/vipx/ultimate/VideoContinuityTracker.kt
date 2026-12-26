@@ -44,6 +44,12 @@ internal class VideoContinuityTracker(
             .coerceIn(0L, 100L).toInt()
     }
 
+    /** Whole elapsed seconds in the current uninterrupted rendered-output window. */
+    fun elapsedSeconds(nowMs: Long): Long {
+        val startedAt = continuityStartedAtMs ?: return 0L
+        return ((nowMs - startedAt) / 1_000L).coerceIn(0L, requiredDurationMs / 1_000L)
+    }
+
     private fun reset(renderedFrameCount: Int) {
         previousRenderedFrameCount = renderedFrameCount
         lastRenderedFrameAtMs = null
