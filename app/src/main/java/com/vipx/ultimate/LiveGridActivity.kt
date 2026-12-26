@@ -145,14 +145,11 @@ private fun LiveGridScreen(
             val entries = streams.toList()
             val values = entries.map { entry ->
                 val activePlayer = service?.playerFor(entry.url)
-                when {
-                    activePlayer == null || activePlayer.playerError != null -> 0
-                    activePlayer.playbackState == Player.STATE_BUFFERING -> 40
-                    activePlayer.playbackState == Player.STATE_READY && activePlayer.isPlaying -> 100
-                    activePlayer.playbackState == Player.STATE_READY -> 85
-                    activePlayer.playbackState == Player.STATE_IDLE -> 15
-                    else -> 0
-                }
+                if (activePlayer != null &&
+                    activePlayer.playerError == null &&
+                    activePlayer.playbackState == Player.STATE_READY &&
+                    activePlayer.isPlaying
+                ) 100 else 0
             }
             overallOperationalPercent = if (values.isEmpty()) 0 else values.average().toInt()
             delay(500)
@@ -317,7 +314,7 @@ private fun LiveGridScreen(
                 trackColor = GridPanel
             )
             Text(
-                if (streams.isEmpty()) "لا توجد بثوث نشطة" else "النسبة محسوبة من حالات مشغلات Media3 الفعلية؛ 100% يعني أن جميع البثوث المدرجة وصلت إلى READY وتعمل.",
+                if (streams.isEmpty()) "لا توجد بثوث نشطة" else "النسبة = البثوث التي تعمل فعلياً ÷ إجمالي البثوث المدرجة؛ 100% يعني أن جميعها READY وتعمل.",
                 color = Color(0xFF9FB2C7), fontSize = 9.sp
             )
         }
@@ -452,14 +449,12 @@ private fun StreamPreview(
     LaunchedEffect(player) {
         while (true) {
             val activePlayer = player
-            readinessPercent = when {
-                activePlayer == null || activePlayer.playerError != null -> 0
-                activePlayer.playbackState == Player.STATE_BUFFERING -> 40
-                activePlayer.playbackState == Player.STATE_READY && activePlayer.isPlaying -> 100
-                activePlayer.playbackState == Player.STATE_READY -> 85
-                activePlayer.playbackState == Player.STATE_IDLE -> 15
-                else -> 0
-            }
+            readinessPercent = if (
+                activePlayer != null &&
+                activePlayer.playerError == null &&
+                activePlayer.playbackState == Player.STATE_READY &&
+                activePlayer.isPlaying
+            ) 100 else 0
             delay(500)
         }
     }
