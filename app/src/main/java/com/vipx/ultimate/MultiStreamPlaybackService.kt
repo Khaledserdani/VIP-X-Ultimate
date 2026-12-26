@@ -505,7 +505,7 @@ class MultiStreamPlaybackService : Service() {
         pendingRetries.remove(url)?.let(retryHandler::removeCallbacks)
         networkRetryCounts.remove(url)
         players.remove(url)
-        fullScreenStreams.remove(url)
+        fullScreenPlayerViews.remove(url)
         if (audioStreamUrl == url) {
             audioStreamUrl = null
             abandonPreviewAudioFocus()
@@ -572,7 +572,7 @@ class MultiStreamPlaybackService : Service() {
         networkRetryCounts.clear()
         val remainingPlayers = players.values.toList()
         players.clear()
-        fullScreenStreams.clear()
+        fullScreenPlayerViews.clear()
         audioStreamUrl = null
         abandonPreviewAudioFocus()
         audioFocusRequest = null
