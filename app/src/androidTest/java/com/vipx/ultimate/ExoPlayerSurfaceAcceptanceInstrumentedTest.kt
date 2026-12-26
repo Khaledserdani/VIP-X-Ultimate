@@ -178,7 +178,7 @@ class ExoPlayerSurfaceAcceptanceInstrumentedTest {
             }
             assertTrue("Malformed media did not produce an ExoPlayer error", failed.await(10, TimeUnit.SECONDS))
         } finally {
-            player?.release()
+            runCatching { scenario.onActivity { player?.release() } }
             scenario.close()
         }
     }
