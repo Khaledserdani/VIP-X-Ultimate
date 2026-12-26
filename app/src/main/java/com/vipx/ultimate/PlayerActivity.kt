@@ -102,7 +102,7 @@ class PlayerActivity : ComponentActivity() {
                 }
                 activePlayer = player
                 player.addListener(playerListener)
-                playerView?.let { engine.attachPlayerView(streamUrl, it) }
+                playerView?.let { engine.attachFullScreenPlayerView(streamUrl, it) }
                 if (!engine.selectAudioStream(streamUrl)) {
                     playbackMessage = "الفيديو يعمل، لكن النظام لم يمنح تركيز الصوت؛ قد يبقى الصوت مكتوماً."
                 } else if (player.playbackState == Player.STATE_READY && player.isPlaying) {
@@ -222,7 +222,7 @@ class PlayerActivity : ComponentActivity() {
     override fun onDestroy() {
         activePlayer?.removeListener(playerListener)
         playerView?.let { view ->
-            playbackService?.detachPlayerView(streamUrl, view)
+            playbackService?.detachFullScreenPlayerView(streamUrl, view)
             view.player = null
         }
         activePlayer = null
