@@ -193,6 +193,57 @@ class ExoPlayerSurfaceAcceptanceInstrumentedTest {
     }
 
     @Test
+    fun detachingTheActualPlayerViewSurfaceResetsContinuityGate() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val fixture = createDeterministicVideoFixture(context.cacheDir)
+        val firstFrame = CountDownLatch(1)
+        val scenario = ActivityScenario.launch(PlaybackSurfaceTestActivity::class.java)
+        var player: ExoPlayer? = null
+        var view: PlayerView? = null
+        try {
+            scenario.onActivity { activity ->
+                val surface = PlayerView(activity).apply { useController = false }
+                val source = DataSource.Factory { ByteArrayDataSource(fixture) }
+                val created = ExoPlayer.Builder(activity).setMediaSourceFactory(DefaultMediaSourceFactory(source)).build()
+                created.addAnalyticsListener(object : AnalyticsListener {
+                    override fun onRenderedFirstFrame(eventTime: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {
+                        firstFrame.countDown()
+                    }
+                })
+                surface.player = created
+                activity.attachPlayerView(surface)
+                player = created
+                view = surface
+                created.setMediaItem(MediaItem.fromUri(Uri.parse("vipx-test://fixture/detach.mp4")))
+                created.prepare()
+                created.play()
+            }
+            assertTrue("No frame was rendered before surface-detach test", firstFrame.await(15, TimeUnit.SECONDS))
+            val tracker = VideoContinuityTracker()
+            var renderedFrames = 0
+            scenario.onActivity {
+                val counters = requireNotNull(player).videoDecoderCounters
+                counters?.ensureUpdated()
+                renderedFrames = counters?.renderedOutputBufferCount ?: 0
+                assertTrue("No decoder output was rendered before detachment", renderedFrames > 0)
+            }
+            assertEquals(0, tracker.update(1_000L, renderedFrames, true, true))
+            assertEquals(1, tracker.update(2_000L, renderedFrames + 1, true, true))
+            scenario.onActivity { activity -> activity.detachPlayerView(requireNotNull(view)) }
+            scenario.onActivity {
+                assertFalse("PlayerView remained attached after removal", requireNotNull(view).isAttachedToWindow)
+                assertNull("Detached PlayerView still owns the ExoPlayer", requireNotNull(view).player)
+            }
+            assertEquals(0, tracker.update(2_100L, renderedFrames + 2, true, false))
+            assertEquals(0L, tracker.elapsedSeconds(3_000L))
+        } finally {
+            runCatching { scenario.onActivity { player?.release() } }
+            scenario.close()
+            fixture.fill(0)
+        }
+    }
+
+    @Test
     fun stalledRenderedFrameCounterResetsContinuityGate() {
         val tracker = VideoContinuityTracker()
         assertEquals(0, tracker.update(1_000L, 10, true, true))
