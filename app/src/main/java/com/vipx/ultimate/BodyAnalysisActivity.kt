@@ -1,6 +1,7 @@
 package com.vipx.ultimate
 
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -44,6 +46,7 @@ class BodyAnalysisActivity : ComponentActivity() {
                 var latestBodyAnalysis by remember { mutableStateOf("") }
                 var localTeamResult by remember { mutableStateOf("") }
                 var localTeamBusy by remember { mutableStateOf(false) }
+                var lastBodyAnalysisUpdateMs by remember { mutableLongStateOf(0L) }
                 val scope = rememberCoroutineScope()
                 val color = "#42E3C2"
                 val style = SheerGarmentStyle.CHIFFON_OVERLAY
@@ -71,7 +74,13 @@ class BodyAnalysisActivity : ComponentActivity() {
                                 selectedGarmentStyle = style,
                                 garmentEnabled = true,
                                 autoStartRequest = screenStartRequest,
-                                onBodyAnalysis = { report -> latestBodyAnalysis = report; localTeamResult = "" }
+                                onBodyAnalysis = { report ->
+                                    val now = SystemClock.elapsedRealtime()
+                                    if (now - lastBodyAnalysisUpdateMs >= 1_000L) {
+                                        lastBodyAnalysisUpdateMs = now
+                                        latestBodyAnalysis = report
+                                    }
+                                }
                             )
                         }
                         "camera" -> {
@@ -83,20 +92,38 @@ class BodyAnalysisActivity : ComponentActivity() {
                                 garmentColorHex = color,
                                 garmentStyle = style,
                                 autoStartRequest = cameraStartRequest,
-                                onBodyAnalysis = { report -> latestBodyAnalysis = report; localTeamResult = "" }
+                                onBodyAnalysis = { report ->
+                                    val now = SystemClock.elapsedRealtime()
+                                    if (now - lastBodyAnalysisUpdateMs >= 1_000L) {
+                                        lastBodyAnalysisUpdateMs = now
+                                        latestBodyAnalysis = report
+                                    }
+                                }
                             )
                         }
                         "image" -> ImagePoseAnalysisPanel(
                             selectedColorHex = color,
                             selectedStyle = style,
                             garmentEnabled = true,
-                            onBodyAnalysis = { report -> latestBodyAnalysis = report; localTeamResult = "" }
+                            onBodyAnalysis = { report ->
+                                    val now = SystemClock.elapsedRealtime()
+                                    if (now - lastBodyAnalysisUpdateMs >= 1_000L) {
+                                        lastBodyAnalysisUpdateMs = now
+                                        latestBodyAnalysis = report
+                                    }
+                                }
                         )
                         "video" -> VideoPoseAnalysisPanel(
                             selectedColorHex = color,
                             selectedStyle = style,
                             garmentEnabled = true,
-                            onBodyAnalysis = { report -> latestBodyAnalysis = report; localTeamResult = "" }
+                            onBodyAnalysis = { report ->
+                                    val now = SystemClock.elapsedRealtime()
+                                    if (now - lastBodyAnalysisUpdateMs >= 1_000L) {
+                                        lastBodyAnalysisUpdateMs = now
+                                        latestBodyAnalysis = report
+                                    }
+                                }
                         )
                     }
                     if (latestBodyAnalysis.isNotBlank()) {
