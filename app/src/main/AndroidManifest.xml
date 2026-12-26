@@ -76,14 +76,6 @@
             android:name=".MultiStreamPlaybackService"
             android:foregroundServiceType="mediaPlayback"
             android:exported="false" />
-        <service
-            android:name=".PlaybackService"
-            android:foregroundServiceType="mediaPlayback"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="androidx.media3.session.MediaSessionService" />
-            </intent-filter>
-        </service>
         <activity android:name=".BodyAnalysisActivity" android:exported="false" />
         <activity android:name=".CloudAssistantActivity" android:exported="false" />
         <service
