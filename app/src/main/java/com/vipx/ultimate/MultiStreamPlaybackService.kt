@@ -48,7 +48,7 @@ class MultiStreamPlaybackService : Service() {
     private val gridPlayerViews = linkedMapOf<String, MutableSet<PlayerView>>()
     // A full-screen surface temporarily owns this stream and must not be displaced
     // by a floating-preview window created while the activity is visible.
-    private val fullScreenStreams = linkedSetOf<String>()
+    private val fullScreenPlayerViews = linkedMapOf<String, PlayerView>()
     private var gridVisible = false
     private var audioStreamUrl: String? = null
     private var audioManager: AudioManager? = null
@@ -198,7 +198,7 @@ class MultiStreamPlaybackService : Service() {
 
     @Synchronized
     fun floatingPreviewStreamUrls(): List<String> =
-        players.keys.filterNot { it in fullScreenStreams }
+        players.keys.filterNot { it in fullScreenPlayerViews }
 
     @Synchronized
     fun playerFor(url: String): ExoPlayer? = players[url]
@@ -236,14 +236,14 @@ class MultiStreamPlaybackService : Service() {
 
     @Synchronized
     fun attachFullScreenPlayerView(url: String, view: PlayerView) {
-        fullScreenStreams.add(url)
+        fullScreenPlayerViews[url] = view
         attachPlayerView(url, view)
         notifyStreamsChanged()
     }
 
     @Synchronized
     fun detachFullScreenPlayerView(url: String, view: PlayerView) {
-        fullScreenStreams.remove(url)
+        if (fullScreenPlayerViews[url] === view) fullScreenPlayerViews.remove(url)
         detachPlayerView(url, view)
         notifyStreamsChanged()
     }
@@ -312,7 +312,7 @@ class MultiStreamPlaybackService : Service() {
     private fun detachPlayerViews(url: String) {
         attachedPlayerViews.remove(url)?.forEach { view -> view.player = null }
         gridPlayerViews.remove(url)
-        fullScreenStreams.remove(url)
+        fullScreenPlayerViews.remove(url)
         updatePlaybackState(url)
     }
 
@@ -432,7 +432,7 @@ class MultiStreamPlaybackService : Service() {
         pendingRetries.remove(url)?.let(retryHandler::removeCallbacks)
         networkRetryCounts.remove(url)
         val removedPlayer = players.remove(url)
-        fullScreenStreams.remove(url)
+        fullScreenPlayerViews.remove(url)
         if (audioStreamUrl == url) {
             audioStreamUrl = null
             abandonPreviewAudioFocus()
@@ -453,7 +453,7 @@ class MultiStreamPlaybackService : Service() {
         networkRetryCounts.clear()
         val removedPlayers = players.values.toList()
         players.clear()
-        fullScreenStreams.clear()
+        fullScreenPlayerViews.clear()
         audioStreamUrl = null
         abandonPreviewAudioFocus()
         stopPlaybackService()
