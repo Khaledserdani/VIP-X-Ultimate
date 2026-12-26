@@ -465,10 +465,22 @@ private fun StreamPreview(
         val observedPlayer = player
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
-                state = when (playbackState) {
-                    Player.STATE_BUFFERING -> "جارٍ التحميل…"
-                    Player.STATE_READY -> "يعمل • مباشر"
-                    Player.STATE_ENDED -> "انتهى البث"
+                state = when {
+                    playbackState == Player.STATE_BUFFERING -> "جارٍ التحميل…"
+                    playbackState == Player.STATE_READY && observedPlayer?.isPlaying == true -> "يعمل • مباشر"
+                    playbackState == Player.STATE_READY -> "جاهز • ينتظر التشغيل"
+                    playbackState == Player.STATE_ENDED -> "انتهى البث"
+                    else -> "في الانتظار"
+                }
+            }
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                val activePlayer = observedPlayer
+                state = when {
+                    activePlayer?.playerError != null -> "خطأ: ${activePlayer.playerError?.errorCodeName}"
+                    activePlayer?.playbackState == Player.STATE_BUFFERING -> "جارٍ التحميل…"
+                    activePlayer?.playbackState == Player.STATE_READY && isPlaying -> "يعمل • مباشر"
+                    activePlayer?.playbackState == Player.STATE_READY -> "جاهز • ينتظر التشغيل"
+                    activePlayer?.playbackState == Player.STATE_ENDED -> "انتهى البث"
                     else -> "في الانتظار"
                 }
             }
