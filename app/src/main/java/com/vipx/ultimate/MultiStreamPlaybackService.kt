@@ -151,9 +151,8 @@ class MultiStreamPlaybackService : MediaSessionService() {
             stopAll()
             return START_NOT_STICKY
         }
-        // Promote only after playStream has installed a real player; a bound/empty service
-        // must not leave a misleading foreground notification running.
-        return START_NOT_STICKY
+        // Let MediaSessionService process platform media-button intents.
+        return super.onStartCommand(intent, flags, startId)
     }
 
     @Synchronized
@@ -230,6 +229,7 @@ class MultiStreamPlaybackService : MediaSessionService() {
             notifyStreamsChanged()
         } catch (error: Throwable) {
             if (players[url] === player) players.remove(url)
+            updateMediaSessionTarget()
             player.release()
             if (audioStreamUrl == url) audioStreamUrl = null
             if (players.isEmpty()) stopPlaybackService()
@@ -432,6 +432,7 @@ class MultiStreamPlaybackService : MediaSessionService() {
             audioStreamUrl = null
             applyPreviewVolumes()
             abandonPreviewAudioFocus()
+            updateMediaSessionTarget()
             updateAllPlaybackStates()
             notifyAudioSelectionChanged()
             return false
@@ -489,6 +490,7 @@ class MultiStreamPlaybackService : MediaSessionService() {
                 audioDucked = false
                 applyPreviewVolumes()
                 abandonPreviewAudioFocus()
+                updateMediaSessionTarget()
                 updateAllPlaybackStates()
                 notifyAudioSelectionChanged()
             }
