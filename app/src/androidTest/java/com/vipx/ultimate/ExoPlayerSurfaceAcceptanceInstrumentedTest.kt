@@ -86,6 +86,8 @@ class ExoPlayerSurfaceAcceptanceInstrumentedTest {
             val tracker = VideoContinuityTracker()
             val firstLatency = firstFrameAt.get() - start
             val deadline = start + 85_000L
+            val renderedFrameDeltas = mutableListOf<Int>()
+            var previousRenderedFrameCount = 0
             while (SystemClock.elapsedRealtime() < deadline && tracker.elapsedSeconds(SystemClock.elapsedRealtime()) < 60L) {
                 val now = SystemClock.elapsedRealtime()
                 scenario.onActivity {
@@ -96,6 +98,8 @@ class ExoPlayerSurfaceAcceptanceInstrumentedTest {
                     playingState.set(activePlayer.playerError == null &&
                         activePlayer.playbackState == Player.STATE_READY && activePlayer.isPlaying)
                 }
+                renderedFrameDeltas.add((renderedFrames - previousRenderedFrameCount).coerceAtLeast(0))
+                previousRenderedFrameCount = renderedFrames
                 tracker.update(now, renderedFrames, playingState.get(), visibleState.get())
                 assertNull("Playback failed during the acceptance window", error[0])
                 Thread.sleep(250L)
@@ -104,6 +108,7 @@ class ExoPlayerSurfaceAcceptanceInstrumentedTest {
             val report = "result=" + (if (continuousSeconds >= 60L) "PASS" else "FAIL") +
                 "\nfirst_frame_latency_ms=" + firstLatency +
                 "\nrendered_frame_count=" + renderedFrames +
+                "\nrendered_frame_deltas=" + renderedFrameDeltas.joinToString(",") +
                 "\ncontinuous_seconds=" + continuousSeconds +
                 "\nplayer_error=" + (error[0]?.errorCodeName ?: "none") +
                 "\ndevice=" + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL +
