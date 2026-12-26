@@ -7,6 +7,7 @@ import android.content.ServiceConnection
 import android.net.Uri
 import android.os.Bundle
 import android.os.IBinder
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -420,6 +421,7 @@ private fun StreamPreview(
     var player by remember(entry.url, service) { mutableStateOf<ExoPlayer?>(null) }
     var state by remember(entry.url, service) { mutableStateOf("بانتظار خدمة التشغيل…") }
     var readinessPercent by remember(entry.url, service) { mutableIntStateOf(0) }
+    var videoContinuityPercent by remember(entry.url, service) { mutableIntStateOf(0) }
 
     LaunchedEffect(entry.url, service) {
         if (service != null) {
@@ -446,15 +448,25 @@ private fun StreamPreview(
         onDispose { observedService?.removeStreamsChangedListener(listener) }
     }
 
-    LaunchedEffect(player) {
+    LaunchedEffect(player, service, entry.url) {
         while (true) {
             val activePlayer = player
-            readinessPercent = if (
-                activePlayer != null &&
+            val now = SystemClock.elapsedRealtime()
+            val frameHealth = service?.videoFrameHealth(entry.url)
+            val hasRecentVideoFrames = frameHealth != null &&
+                now - frameHealth.lastFrameElapsedRealtimeMs in 0..1_500
+            val isActuallyPlaying = activePlayer != null &&
                 activePlayer.playerError == null &&
                 activePlayer.playbackState == Player.STATE_READY &&
                 activePlayer.isPlaying
-            ) 100 else 0
+            readinessPercent = if (isActuallyPlaying) 100 else 0
+
+            val hasVisibleOutput = service?.hasVisibleGridOutput(entry.url) == true
+            val continuityElapsed = if (
+                isActuallyPlaying && hasVisibleOutput && hasRecentVideoFrames && frameHealth != null
+            ) now - frameHealth.continuousSinceElapsedRealtimeMs else 0L
+            videoContinuityPercent = ((continuityElapsed * 100L) / 60_000L)
+                .coerceIn(0L, 100L).toInt()
             delay(500)
         }
     }
@@ -557,6 +569,25 @@ private fun StreamPreview(
             modifier = Modifier.fillMaxWidth(),
             color = GridAccent,
             trackColor = GridBg
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("ثبات الصورة • 60 ثانية", color = Color(0xFF9FB2C7), fontSize = 9.sp)
+            Text(
+                if (videoContinuityPercent == 100) "اجتاز المدة" else "$videoContinuityPercent%",
+                color = if (videoContinuityPercent == 100) GridAccent else Color(0xFF9FB2C7),
+                fontSize = 9.sp
+            )
+        }
+        LinearProgressIndicator(
+            progress = videoContinuityPercent / 100f,
+            modifier = Modifier.fillMaxWidth(),
+            color = GridAccent,
+            trackColor = GridBg
+        )
+        Text(
+            "يُحسب التقدم من إطارات الفيديو التي تصل إلى مسار العرض مع وجود نافذة المعاينة؛ توقف الإطارات لأكثر من 1.5 ثانية يعيد العد إلى الصفر.",
+            color = Color.Gray,
+            fontSize = 8.sp
         )
     }
 }
