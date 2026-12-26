@@ -1,0 +1,18 @@
+package com.vipx.ultimate
+import android.app.Activity
+import android.os.Bundle
+import android.widget.FrameLayout
+import androidx.media3.ui.PlayerView
+
+class PlaybackSurfaceTestActivity : Activity() {
+    private lateinit var root: FrameLayout
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        root = FrameLayout(this)
+        setContentView(root)
+    }
+    fun attachPlayerView(view: PlayerView) {
+        root.removeAllViews()
+        root.addView(view, FrameLayout.LayoutParams(-1, -1))
+    }
+}
