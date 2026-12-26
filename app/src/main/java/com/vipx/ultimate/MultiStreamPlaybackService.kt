@@ -69,7 +69,6 @@ class MultiStreamPlaybackService : MediaSessionService() {
     private var hasAudioFocus = false
     private var focusRequestActive = false
     private var audioDucked = false
-    private var isForeground = false
     private val streamsChangedListeners = linkedSetOf<() -> Unit>()
     private var audioSelectionChangedListener: ((String?) -> Unit)? = null
 
@@ -79,18 +78,6 @@ class MultiStreamPlaybackService : MediaSessionService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
         mediaSession
-
-    override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
-        if (players.isEmpty()) {
-            if (isForeground) {
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                isForeground = false
-            }
-            return
-        }
-        if (startInForegroundRequired && !isForeground) startAsForeground()
-        else updateNotification()
-    }
 
     private val mediaSessionCallback = object : MediaSession.Callback {
         override fun onPlayerInteractionFinished(
@@ -224,7 +211,6 @@ class MultiStreamPlaybackService : MediaSessionService() {
             // stream stopped or failed. Re-start it before foreground promotion so
             // restored streams and manual retries share a valid service lifecycle.
             startService(Intent(this, MultiStreamPlaybackService::class.java))
-            startAsForeground()
             updateNotification()
             notifyStreamsChanged()
         } catch (error: Throwable) {
@@ -607,21 +593,8 @@ class MultiStreamPlaybackService : MediaSessionService() {
     }
 
     private fun stopPlaybackService() {
-        if (isForeground) {
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            isForeground = false
-        }
+        getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
         stopSelf()
-    }
-
-    private fun startAsForeground() {
-        val notification = buildNotification()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
-        }
-        isForeground = true
     }
 
     private fun updateNotification() {
@@ -672,10 +645,7 @@ class MultiStreamPlaybackService : MediaSessionService() {
         audioSelectionChangedListener = null
         detachAllPlayerViews()
         remainingPlayers.forEach { it.release() }
-        if (isForeground) {
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            isForeground = false
-        }
+        getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
         super.onDestroy()
     }
 
