@@ -65,7 +65,7 @@ class FloatingStreamsOverlayService : Service() {
 
     private fun showOverlay() {
         val engine = playbackService ?: return
-        val urls = engine.activeStreamUrls().take(MultiStreamPlaybackService.MAX_STREAMS)
+        val urls = engine.floatingPreviewStreamUrls().take(MultiStreamPlaybackService.MAX_STREAMS)
         if (urls.isEmpty()) {
             // Detach PlayerViews immediately; onDestroy may run after the playback
             // service releases the now-removed players.
