@@ -451,9 +451,7 @@ private fun StreamPreview(
     }
 
     LaunchedEffect(player, service, entry.url) {
-        var previousRenderedFrames = -1
-        var lastRenderedFrameAt = 0L
-        var continuityStartedAt = 0L
+        val continuityTracker = VideoContinuityTracker()
         while (true) {
             val activePlayer = player
             val now = SystemClock.elapsedRealtime()
@@ -462,29 +460,16 @@ private fun StreamPreview(
                 activePlayer.playbackState == Player.STATE_READY &&
                 activePlayer.isPlaying
             readinessPercent = if (isActuallyPlaying) 100 else 0
-            val hasVisibleOutput = service?.hasVisibleGridOutput(entry.url) == true
             val counters = activePlayer?.videoDecoderCounters
             if (counters != null) counters.ensureUpdated()
             val renderedFrames = counters?.renderedOutputBufferCount ?: 0
-
-            if (isActuallyPlaying && hasVisibleOutput && renderedFrames > previousRenderedFrames && renderedFrames > 0) {
-                if (lastRenderedFrameAt == 0L || now - lastRenderedFrameAt > 1_500L) {
-                    continuityStartedAt = now
-                }
-                lastRenderedFrameAt = now
-                previousRenderedFrames = renderedFrames
-            } else if (
-                !isActuallyPlaying || !hasVisibleOutput || lastRenderedFrameAt == 0L ||
-                now - lastRenderedFrameAt > 1_500L
-            ) {
-                continuityStartedAt = 0L
-                lastRenderedFrameAt = 0L
-                previousRenderedFrames = renderedFrames
-            }
-
-            val continuityElapsed = if (continuityStartedAt > 0L) now - continuityStartedAt else 0L
-            videoContinuityPercent = ((continuityElapsed * 100L) / 60_000L)
-                .coerceIn(0L, 100L).toInt()
+            val hasVisibleOutput = service?.hasVisibleGridOutput(entry.url) == true
+            videoContinuityPercent = continuityTracker.update(
+                nowMs = now,
+                renderedFrameCount = renderedFrames,
+                isPlaying = isActuallyPlaying,
+                hasVisibleOutput = hasVisibleOutput
+            )
             delay(500)
         }
     }
