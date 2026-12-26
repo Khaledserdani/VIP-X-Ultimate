@@ -182,7 +182,6 @@ class ExoPlayerSurfaceAcceptanceInstrumentedTest {
                         requiresSecureDecoder: Boolean,
                         requiresTunnelingDecoder: Boolean
                     ): List<Media3CodecInfo> = emptyList()
-                    override fun getPassthroughDecoderInfo(): Media3CodecInfo? = null
                 }
                 val renderers = DefaultRenderersFactory(activity).setMediaCodecSelector(noDecoders)
                 val created = ExoPlayer.Builder(activity, renderers)
