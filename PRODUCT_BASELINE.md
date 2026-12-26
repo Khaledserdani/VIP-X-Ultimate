@@ -51,6 +51,7 @@ A free, standalone Android companion for user-authorized media playback: local i
 - Four-player capacity is a configured ceiling, not proof every device can decode four simultaneous streams. Decoder, memory, bandwidth, battery, and thermal limits need target-device tests.
 - The floating overlay, multi-stream service, local media viewer, and encryption implementation have not yet passed a recorded local Gradle build or target-device test.
 - No APK install/device playback acceptance test is recorded.
+- Issue #27 now has an Android instrumentation acceptance harness on `feature/vipx-issue27-surface-acceptance`: it generates an app-owned deterministic AVC fixture, feeds it through Media3 ExoPlayer using an in-memory test DataSource, attaches a real visible `PlayerView`, and gates 60 continuous seconds on Media3 decoder rendered-output counters plus attached/visible surface and active-player state. The report records first-frame latency, rendered-frame count, player error, device model, and API level. Negative coverage includes audio-only media, malformed media/player error, a rendered-counter stall exceeding 1.5 seconds, and surface detachment. These tests are source additions only and have NOT been executed; they do not constitute device acceptance.
 
 ## Acceptance gate
 A feature is complete only after a successful local build and target-device test. Protected DRM playback is accepted only after a provider-authorized stream plays with a valid license. Multi-stream playback is accepted only after concurrent real streams run stably on the target device.
