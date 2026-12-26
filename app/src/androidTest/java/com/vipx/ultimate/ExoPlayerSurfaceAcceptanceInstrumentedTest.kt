@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.SystemClock
 import android.util.Log
 import android.view.View
+import android.view.SurfaceView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -42,7 +43,7 @@ class ExoPlayerSurfaceAcceptanceInstrumentedTest {
     fun visiblePlayerViewReceivesAdvancingFramesForSixtyContinuousSeconds() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val fixture = createDeterministicVideoFixture(context.cacheDir)
-        val start = SystemClock.elapsedRealtime()
+        val playbackStartedAt = AtomicLong(0L)
         val firstFrame = CountDownLatch(1)
         val visibleState = AtomicBoolean(false)
         val playingState = AtomicBoolean(false)
@@ -52,9 +53,12 @@ class ExoPlayerSurfaceAcceptanceInstrumentedTest {
         val scenario = ActivityScenario.launch(PlaybackSurfaceTestActivity::class.java)
         var player: ExoPlayer? = null
         var playerView: PlayerView? = null
+        var outputSurface: SurfaceView? = null
         try {
             scenario.onActivity { activity ->
                 val view = PlayerView(activity).apply { useController = false; visibility = View.VISIBLE; alpha = 1f }
+                outputSurface = view.videoSurfaceView as? SurfaceView
+                    ?: throw AssertionError("PlayerView did not create its expected SurfaceView output")
                 val source = DataSource.Factory { ByteArrayDataSource(fixture) }
                 val created = ExoPlayer.Builder(activity).setMediaSourceFactory(DefaultMediaSourceFactory(source)).build()
                 created.addAnalyticsListener(object : AnalyticsListener {
@@ -72,33 +76,39 @@ class ExoPlayerSurfaceAcceptanceInstrumentedTest {
                 playerView = view
                 created.repeatMode = Player.REPEAT_MODE_ONE
                 created.setMediaItem(MediaItem.fromUri(Uri.parse("vipx-test://fixture/deterministic.mp4")))
+                playbackStartedAt.set(SystemClock.elapsedRealtime())
                 created.prepare()
                 created.play()
             }
             assertTrue("No rendered first frame within 15 seconds", firstFrame.await(15, TimeUnit.SECONDS))
             assertNull("ExoPlayer reported an error", error[0])
             val view = requireNotNull(playerView)
+            val surfaceView = requireNotNull(outputSurface)
             val activePlayer = requireNotNull(player)
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
             scenario.onActivity {
                 assertTrue("PlayerView is detached", view.isAttachedToWindow)
                 assertTrue("PlayerView is not visible", view.visibility == View.VISIBLE && view.isShown)
                 assertTrue("PlayerView has no visible area", view.width > 0 && view.height > 0)
+                assertTrue("Video SurfaceView is detached", surfaceView.isAttachedToWindow)
+                assertTrue("Android output Surface is invalid", surfaceView.holder.surface.isValid)
                 assertSame("PlayerView is not bound to the tested player", activePlayer, view.player)
             }
 
             val tracker = VideoContinuityTracker()
-            val firstLatency = firstFrameAt.get() - start
+            val firstLatency = firstFrameAt.get() - playbackStartedAt.get()
             val deadline = start + 85_000L
             val renderedFrameDeltas = mutableListOf<Int>()
             var previousRenderedFrameCount = 0
             while (SystemClock.elapsedRealtime() < deadline && tracker.elapsedSeconds(SystemClock.elapsedRealtime()) < 60L) {
                 val now = SystemClock.elapsedRealtime()
-                scenario.onActivity {
+                scenario.onActivity { activity ->
                     val counters = activePlayer.videoDecoderCounters
                     counters?.ensureUpdated()
                     renderedFrames = counters?.renderedOutputBufferCount ?: 0
-                    visibleState.set(view.isAttachedToWindow && view.isShown && view.width > 0 && view.height > 0 && view.player === activePlayer)
+                    visibleState.set(view.isAttachedToWindow && view.isShown && view.width > 0 && view.height > 0 &&
+                        view.player === activePlayer && surfaceView.isAttachedToWindow &&
+                        surfaceView.holder.surface.isValid && activity.window.decorView.isShown)
                     playingState.set(activePlayer.playerError == null &&
                         activePlayer.playbackState == Player.STATE_READY && activePlayer.isPlaying)
                 }
