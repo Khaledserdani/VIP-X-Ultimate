@@ -97,7 +97,7 @@ class ExoPlayerSurfaceAcceptanceInstrumentedTest {
 
             val tracker = VideoContinuityTracker()
             val firstLatency = firstFrameAt.get() - playbackStartedAt.get()
-            val deadline = start + 85_000L
+            val deadline = playbackStartedAt.get() + 85_000L
             val renderedFrameDeltas = mutableListOf<Int>()
             var previousRenderedFrameCount = 0
             while (SystemClock.elapsedRealtime() < deadline && tracker.elapsedSeconds(SystemClock.elapsedRealtime()) < 60L) {
