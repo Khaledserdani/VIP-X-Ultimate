@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.delay
@@ -412,6 +413,7 @@ private fun LiveGridScreen(
 }
 
 @Composable
+@OptIn(UnstableApi::class)
 private fun StreamPreview(
     entry: StreamEntry,
     authorization: String,
@@ -449,22 +451,38 @@ private fun StreamPreview(
     }
 
     LaunchedEffect(player, service, entry.url) {
+        var previousRenderedFrames = -1
+        var lastRenderedFrameAt = 0L
+        var continuityStartedAt = 0L
         while (true) {
             val activePlayer = player
             val now = SystemClock.elapsedRealtime()
-            val frameHealth = service?.videoFrameHealth(entry.url)
-            val hasRecentVideoFrames = frameHealth != null &&
-                now - frameHealth.lastFrameElapsedRealtimeMs in 0..1_500
             val isActuallyPlaying = activePlayer != null &&
                 activePlayer.playerError == null &&
                 activePlayer.playbackState == Player.STATE_READY &&
                 activePlayer.isPlaying
             readinessPercent = if (isActuallyPlaying) 100 else 0
-
             val hasVisibleOutput = service?.hasVisibleGridOutput(entry.url) == true
-            val continuityElapsed = if (
-                isActuallyPlaying && hasVisibleOutput && hasRecentVideoFrames && frameHealth != null
-            ) now - frameHealth.continuousSinceElapsedRealtimeMs else 0L
+            val counters = activePlayer?.videoDecoderCounters
+            if (counters != null) counters.ensureUpdated()
+            val renderedFrames = counters?.renderedOutputBufferCount ?: 0
+
+            if (isActuallyPlaying && hasVisibleOutput && renderedFrames > previousRenderedFrames && renderedFrames > 0) {
+                if (lastRenderedFrameAt == 0L || now - lastRenderedFrameAt > 1_500L) {
+                    continuityStartedAt = now
+                }
+                lastRenderedFrameAt = now
+                previousRenderedFrames = renderedFrames
+            } else if (
+                !isActuallyPlaying || !hasVisibleOutput || lastRenderedFrameAt == 0L ||
+                now - lastRenderedFrameAt > 1_500L
+            ) {
+                continuityStartedAt = 0L
+                lastRenderedFrameAt = 0L
+                previousRenderedFrames = renderedFrames
+            }
+
+            val continuityElapsed = if (continuityStartedAt > 0L) now - continuityStartedAt else 0L
             videoContinuityPercent = ((continuityElapsed * 100L) / 60_000L)
                 .coerceIn(0L, 100L).toInt()
             delay(500)
@@ -585,7 +603,7 @@ private fun StreamPreview(
             trackColor = GridBg
         )
         Text(
-            "يُحسب التقدم من إطارات الفيديو التي تصل إلى مسار العرض مع وجود نافذة المعاينة؛ توقف الإطارات لأكثر من 1.5 ثانية يعيد العد إلى الصفر.",
+            "يُحسب التقدم من عدّاد إطارات الفيديو التي رُسمت فعلياً مع ظهور نافذة المعاينة؛ توقف الإطارات لأكثر من 1.5 ثانية يعيد العد إلى الصفر.",
             color = Color.Gray,
             fontSize = 8.sp
         )
