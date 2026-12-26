@@ -20,6 +20,11 @@ class VideoContinuityTrackerTest {
                 isPlaying = true,
                 hasVisibleOutput = true
             )
+            assertEquals(
+                "elapsed seconds at $elapsedMs ms",
+                elapsedMs / 1_000L,
+                tracker.elapsedSeconds(10_000L + elapsedMs)
+            )
             if (elapsedMs < 60_000L) {
                 assertEquals(
                     "must not pass before 60 seconds at $elapsedMs ms",
@@ -30,6 +35,7 @@ class VideoContinuityTrackerTest {
         }
 
         assertEquals(100, progress)
+        assertEquals(60L, tracker.elapsedSeconds(70_000L))
     }
 
     @Test
