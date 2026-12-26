@@ -118,6 +118,23 @@ class ExoPlayerSurfaceAcceptanceInstrumentedTest {
                 assertNull("Playback failed during the acceptance window", error[0])
                 Thread.sleep(250L)
             }
+
+            // Re-sample at the acceptance boundary. The final state must still be
+            // playing and attached; a successful earlier poll is not enough.
+            val finalSampleAt = SystemClock.elapsedRealtime()
+            scenario.onActivity { activity ->
+                val counters = activePlayer.videoDecoderCounters
+                counters?.ensureUpdated()
+                renderedFrames = counters?.renderedOutputBufferCount ?: 0
+                visibleState.set(view.isAttachedToWindow && view.isShown && view.width > 0 && view.height > 0 &&
+                    view.player === activePlayer && surfaceView.isAttachedToWindow &&
+                    surfaceView.holder.surface.isValid && activity.window.decorView.isShown)
+                playingState.set(activePlayer.playerError == null &&
+                    activePlayer.playbackState == Player.STATE_READY && activePlayer.isPlaying)
+            }
+            tracker.update(finalSampleAt, renderedFrames, playingState.get(), visibleState.get())
+            assertNull("Playback failed at the acceptance boundary", error[0])
+
             val continuousSeconds = tracker.elapsedSeconds(SystemClock.elapsedRealtime())
             val report = "result=" + (if (continuousSeconds >= 60L) "PASS" else "FAIL") +
                 "\nfirst_frame_latency_ms=" + firstLatency +
