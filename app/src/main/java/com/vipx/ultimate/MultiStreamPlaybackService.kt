@@ -16,6 +16,8 @@ import android.net.Uri
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
+import androidx.media3.exoplayer.video.VideoFrameMetadataListener
 import androidx.core.app.NotificationCompat
 import androidx.media3.common.C
 import androidx.media3.common.AudioAttributes as Media3AudioAttributes
@@ -33,12 +35,20 @@ import androidx.media3.ui.PlayerView
  * Access remains in-process only.
  */
 class MultiStreamPlaybackService : Service() {
+    data class VideoFrameHealth(
+        val firstFrameElapsedRealtimeMs: Long,
+        val lastFrameElapsedRealtimeMs: Long,
+        val continuousSinceElapsedRealtimeMs: Long,
+        val frameCount: Long
+    )
+
     inner class LocalBinder : Binder() {
         fun service(): MultiStreamPlaybackService = this@MultiStreamPlaybackService
     }
 
     private val binder = LocalBinder()
     private val players = linkedMapOf<String, ExoPlayer>()
+    private val videoFrameHealthByUrl = linkedMapOf<String, VideoFrameHealth>()
     private val retryHandler = Handler(Looper.getMainLooper())
     private val networkRetryCounts = mutableMapOf<String, Int>()
     private val pendingRetries = mutableMapOf<String, Runnable>()
@@ -130,6 +140,26 @@ class MultiStreamPlaybackService : Service() {
                 false
             )
             .build()
+        player.setVideoFrameMetadataListener(
+            VideoFrameMetadataListener { _, _, _, _ ->
+                val now = SystemClock.elapsedRealtime()
+                synchronized(this) {
+                    if (players[url] === player) {
+                        val previous = videoFrameHealthByUrl[url]
+                        val continuousSince = if (
+                            previous == null ||
+                            now - previous.lastFrameElapsedRealtimeMs > FRAME_GAP_RESET_MS
+                        ) now else previous.continuousSinceElapsedRealtimeMs
+                        videoFrameHealthByUrl[url] = VideoFrameHealth(
+                            firstFrameElapsedRealtimeMs = previous?.firstFrameElapsedRealtimeMs ?: now,
+                            lastFrameElapsedRealtimeMs = now,
+                            continuousSinceElapsedRealtimeMs = continuousSince,
+                            frameCount = (previous?.frameCount ?: 0L) + 1L
+                        )
+                    }
+                }
+            }
+        )
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 handlePlayerError(url, player, error)
@@ -143,6 +173,7 @@ class MultiStreamPlaybackService : Service() {
             }
         })
         try {
+            videoFrameHealthByUrl.remove(url)
             player.volume = 0f // previews stay muted until the user selects one audio stream
             player.repeatMode = Player.REPEAT_MODE_OFF
             player.setMediaItem(item)
@@ -195,6 +226,15 @@ class MultiStreamPlaybackService : Service() {
 
     @Synchronized
     fun playerFor(url: String): ExoPlayer? = players[url]
+
+    @Synchronized
+    fun videoFrameHealth(url: String): VideoFrameHealth? = videoFrameHealthByUrl[url]
+
+    @Synchronized
+    fun hasVisibleGridOutput(url: String): Boolean {
+        val player = players[url] ?: return false
+        return gridVisible && gridPlayerViews[url].orEmpty().any { it.player === player }
+    }
 
     @Synchronized
     fun attachPlayerView(url: String, view: PlayerView) {
@@ -393,6 +433,7 @@ class MultiStreamPlaybackService : Service() {
         pendingRetries.remove(url)?.let(retryHandler::removeCallbacks)
         networkRetryCounts.remove(url)
         val removedPlayer = players.remove(url)
+        videoFrameHealthByUrl.remove(url)
         if (audioStreamUrl == url) {
             audioStreamUrl = null
             abandonPreviewAudioFocus()
@@ -413,6 +454,7 @@ class MultiStreamPlaybackService : Service() {
         networkRetryCounts.clear()
         val removedPlayers = players.values.toList()
         players.clear()
+        videoFrameHealthByUrl.clear()
         audioStreamUrl = null
         abandonPreviewAudioFocus()
         stopPlaybackService()
@@ -464,6 +506,7 @@ class MultiStreamPlaybackService : Service() {
         pendingRetries.remove(url)?.let(retryHandler::removeCallbacks)
         networkRetryCounts.remove(url)
         players.remove(url)
+        videoFrameHealthByUrl.remove(url)
         if (audioStreamUrl == url) {
             audioStreamUrl = null
             abandonPreviewAudioFocus()
@@ -552,5 +595,6 @@ class MultiStreamPlaybackService : Service() {
         const val MAX_STREAMS = 4
         private const val MAX_NETWORK_RETRIES = 3
         private const val RETRY_BASE_DELAY_MS = 1_000L
+        private const val FRAME_GAP_RESET_MS = 1_500L
     }
 }
