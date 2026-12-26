@@ -197,6 +197,12 @@ class MultiStreamPlaybackService : Service() {
     fun playerFor(url: String): ExoPlayer? = players[url]
 
     @Synchronized
+    fun hasVisibleGridOutput(url: String): Boolean {
+        val player = players[url] ?: return false
+        return gridVisible && gridPlayerViews[url].orEmpty().any { it.player === player }
+    }
+
+    @Synchronized
     fun attachPlayerView(url: String, view: PlayerView) {
         attachedPlayerViews.getOrPut(url) { linkedSetOf() }.add(view)
         // A Media3 video renderer has one active output surface per player. When the
