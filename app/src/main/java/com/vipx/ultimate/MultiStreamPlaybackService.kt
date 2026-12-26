@@ -46,6 +46,9 @@ class MultiStreamPlaybackService : Service() {
     // before its ExoPlayer is released, including Compose grid previews.
     private val attachedPlayerViews = linkedMapOf<String, MutableSet<PlayerView>>()
     private val gridPlayerViews = linkedMapOf<String, MutableSet<PlayerView>>()
+    // A full-screen surface temporarily owns this stream and must not be displaced
+    // by a floating-preview window created while the activity is visible.
+    private val fullScreenStreams = linkedSetOf<String>()
     private var gridVisible = false
     private var audioStreamUrl: String? = null
     private var audioManager: AudioManager? = null
@@ -194,6 +197,10 @@ class MultiStreamPlaybackService : Service() {
     fun activeStreamUrls(): List<String> = players.keys.toList()
 
     @Synchronized
+    fun floatingPreviewStreamUrls(): List<String> =
+        players.keys.filterNot { it in fullScreenStreams }
+
+    @Synchronized
     fun playerFor(url: String): ExoPlayer? = players[url]
 
     @Synchronized
@@ -225,6 +232,20 @@ class MultiStreamPlaybackService : Service() {
         }
         view.player = players[url]
         updatePlaybackState(url)
+    }
+
+    @Synchronized
+    fun attachFullScreenPlayerView(url: String, view: PlayerView) {
+        fullScreenStreams.add(url)
+        attachPlayerView(url, view)
+        notifyStreamsChanged()
+    }
+
+    @Synchronized
+    fun detachFullScreenPlayerView(url: String, view: PlayerView) {
+        fullScreenStreams.remove(url)
+        detachPlayerView(url, view)
+        notifyStreamsChanged()
     }
 
     @Synchronized
@@ -291,6 +312,7 @@ class MultiStreamPlaybackService : Service() {
     private fun detachPlayerViews(url: String) {
         attachedPlayerViews.remove(url)?.forEach { view -> view.player = null }
         gridPlayerViews.remove(url)
+        fullScreenStreams.remove(url)
         updatePlaybackState(url)
     }
 
@@ -410,6 +432,7 @@ class MultiStreamPlaybackService : Service() {
         pendingRetries.remove(url)?.let(retryHandler::removeCallbacks)
         networkRetryCounts.remove(url)
         val removedPlayer = players.remove(url)
+        fullScreenStreams.remove(url)
         if (audioStreamUrl == url) {
             audioStreamUrl = null
             abandonPreviewAudioFocus()
@@ -430,6 +453,7 @@ class MultiStreamPlaybackService : Service() {
         networkRetryCounts.clear()
         val removedPlayers = players.values.toList()
         players.clear()
+        fullScreenStreams.clear()
         audioStreamUrl = null
         abandonPreviewAudioFocus()
         stopPlaybackService()
@@ -481,6 +505,7 @@ class MultiStreamPlaybackService : Service() {
         pendingRetries.remove(url)?.let(retryHandler::removeCallbacks)
         networkRetryCounts.remove(url)
         players.remove(url)
+        fullScreenStreams.remove(url)
         if (audioStreamUrl == url) {
             audioStreamUrl = null
             abandonPreviewAudioFocus()
@@ -547,6 +572,7 @@ class MultiStreamPlaybackService : Service() {
         networkRetryCounts.clear()
         val remainingPlayers = players.values.toList()
         players.clear()
+        fullScreenStreams.clear()
         audioStreamUrl = null
         abandonPreviewAudioFocus()
         audioFocusRequest = null
