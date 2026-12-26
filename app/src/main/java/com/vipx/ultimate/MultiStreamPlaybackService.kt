@@ -32,6 +32,12 @@ import androidx.media3.ui.PlayerView
  * one stream, and video surfaces can detach/re-attach without stopping playback.
  * Access remains in-process only.
  */
+internal fun shouldKeepLiveStreamPlaying(
+    hasVisiblePlayerView: Boolean,
+    isSelectedAudioStream: Boolean,
+    hasAudioFocus: Boolean
+): Boolean = hasVisiblePlayerView || (isSelectedAudioStream && hasAudioFocus)
+
 class MultiStreamPlaybackService : Service() {
     inner class LocalBinder : Binder() {
         fun service(): MultiStreamPlaybackService = this@MultiStreamPlaybackService
@@ -318,12 +324,22 @@ class MultiStreamPlaybackService : Service() {
 
     private fun updatePlaybackState(url: String) {
         val player = players[url] ?: return
-        // Live streams are user-started sessions: keep their timeline advancing when
-        // the user navigates away from the grid or opens another VIP X screen.
-        // Grid/floating PlayerViews may detach, but the foreground media service owns
-        // the players until the user explicitly stops/removes a stream.
-        // Audio remains separately muted/selected by applyPreviewVolumes().
-        player.playWhenReady = true
+        // A live decoder should run only while a real presentation surface is bound,
+        // or while this stream is the selected audible route and still owns audio focus.
+        // Grid surfaces are cleared when the grid stops; floating/full-screen surfaces
+        // remain registered while they own presentation. This avoids hidden muted
+        // previews consuming decoder, network, and battery resources in the background.
+        val hasVisiblePlayerView = attachedPlayerViews[url].orEmpty().any { view ->
+            view.player === player &&
+                view.visibility == android.view.View.VISIBLE &&
+                view.alpha > 0f
+        }
+        val isSelectedAudioStream = audioStreamUrl == url
+        player.playWhenReady = shouldKeepLiveStreamPlaying(
+            hasVisiblePlayerView,
+            isSelectedAudioStream,
+            hasAudioFocus
+        )
     }
 
     private fun updateAllPlaybackStates() {
