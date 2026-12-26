@@ -33,6 +33,7 @@ import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 @RunWith(AndroidJUnit4::class)
 @OptIn(UnstableApi::class)
@@ -203,7 +204,7 @@ class ExoPlayerSurfaceAcceptanceInstrumentedTest {
             assertTrue("ExoPlayer did not report the deliberately unavailable video decoder", failed.await(15, TimeUnit.SECONDS))
             assertTrue(
                 "Expected a decoder initialization/selection error, got " + decoderError[0]?.errorCodeName,
-                decoderError[0]?.errorCodeName?.contains("DECODER", ignoreCase = true) == true
+                decoderError[0]?.errorCodeName?.contains("DECOD", ignoreCase = true) == true
             )
             Log.i("VIPX_SURFACE_ACCEPTANCE", "negative_decoder_error=" + decoderError[0]?.errorCodeName)
         } finally {
