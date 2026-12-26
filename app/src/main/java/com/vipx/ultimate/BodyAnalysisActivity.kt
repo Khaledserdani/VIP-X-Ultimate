@@ -20,6 +20,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -39,6 +41,10 @@ class BodyAnalysisActivity : ComponentActivity() {
                 var mode by remember { mutableStateOf("screen") }
                 var screenStartRequest by remember { mutableIntStateOf(0) }
                 var cameraStartRequest by remember { mutableIntStateOf(0) }
+                var latestBodyAnalysis by remember { mutableStateOf("") }
+                var localTeamResult by remember { mutableStateOf("") }
+                var localTeamBusy by remember { mutableStateOf(false) }
+                val scope = rememberCoroutineScope()
                 val color = "#42E3C2"
                 val style = SheerGarmentStyle.CHIFFON_OVERLAY
                 Column(
@@ -65,7 +71,7 @@ class BodyAnalysisActivity : ComponentActivity() {
                                 selectedGarmentStyle = style,
                                 garmentEnabled = true,
                                 autoStartRequest = screenStartRequest,
-                                onBodyAnalysis = {}
+                                onBodyAnalysis = { report -> latestBodyAnalysis = report; localTeamResult = "" }
                             )
                         }
                         "camera" -> {
@@ -77,21 +83,57 @@ class BodyAnalysisActivity : ComponentActivity() {
                                 garmentColorHex = color,
                                 garmentStyle = style,
                                 autoStartRequest = cameraStartRequest,
-                                onBodyAnalysis = {}
+                                onBodyAnalysis = { report -> latestBodyAnalysis = report; localTeamResult = "" }
                             )
                         }
                         "image" -> ImagePoseAnalysisPanel(
                             selectedColorHex = color,
                             selectedStyle = style,
                             garmentEnabled = true,
-                            onBodyAnalysis = {}
+                            onBodyAnalysis = { report -> latestBodyAnalysis = report; localTeamResult = "" }
                         )
                         "video" -> VideoPoseAnalysisPanel(
                             selectedColorHex = color,
                             selectedStyle = style,
                             garmentEnabled = true,
-                            onBodyAnalysis = {}
+                            onBodyAnalysis = { report -> latestBodyAnalysis = report; localTeamResult = "" }
                         )
+                    }
+                    if (latestBodyAnalysis.isNotBlank()) {
+                        Text("نتيجة التحليل المستلمة", style = MaterialTheme.typography.titleMedium)
+                        Text(latestBodyAnalysis)
+                        Button(
+                            onClick = {
+                                scope.launch {
+                                    localTeamBusy = true
+                                    localTeamResult = ""
+                                    try {
+                                        check(LocalLlmRuntime.isModelDownloaded(this@BodyAnalysisActivity)) {
+                                            "النموذج المحلي غير موجود بعد. افتح مساعد VIP X ونزّل نموذج Qwen المحلي أولاً."
+                                        }
+                                        LocalLlmRuntime.initialize(this@BodyAnalysisActivity)
+                                        val reports = LocalLlmRuntime.analyzeGarmentTeam(
+                                            garmentName = "المعاينة الحالية",
+                                            colorName = color,
+                                            styleName = style.name,
+                                            bodyAnalysis = latestBodyAnalysis
+                                        )
+                                        localTeamResult = reports.joinToString("\n\n") { (role, report) ->
+                                            "$role\n$report"
+                                        }
+                                    } catch (error: Exception) {
+                                        localTeamResult = "تعذر التحليل المحلي: ${error.message ?: "خطأ غير معروف"}"
+                                    } finally {
+                                        localTeamBusy = false
+                                    }
+                                }
+                            },
+                            enabled = !localTeamBusy,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (localTeamBusy) "الفريق المحلي يحلل..." else "حلّل النتيجة بفريق الذكاء المحلي")
+                        }
+                        if (localTeamResult.isNotBlank()) Text(localTeamResult)
                     }
                 }
             }
