@@ -29,7 +29,6 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicBoolean
 
 @RunWith(AndroidJUnit4::class)
@@ -43,7 +42,7 @@ class ExoPlayerSurfaceAcceptanceInstrumentedTest {
         val firstFrame = CountDownLatch(1)
         val visibleState = AtomicBoolean(false)
         val playingState = AtomicBoolean(false)
-        val renderedFrames = AtomicLong(0L)
+        var renderedFrames = 0
         val firstFrameAt = AtomicLong(0L)
         val error = arrayOfNulls<PlaybackException>(1)
         val scenario = ActivityScenario.launch(PlaybackSurfaceTestActivity::class.java)
@@ -58,9 +57,6 @@ class ExoPlayerSurfaceAcceptanceInstrumentedTest {
                     override fun onRenderedFirstFrame(eventTime: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {
                         firstFrameAt.compareAndSet(0L, SystemClock.elapsedRealtime())
                         firstFrame.countDown()
-                    }
-                    override fun onVideoFrameProcessingOffset(eventTime: AnalyticsListener.EventTime, totalProcessingOffsetUs: Long, frameCount: Int) {
-                        if (frameCount > 0) renderedFrames.addAndGet(frameCount.toLong())
                     }
                 })
                 created.addListener(object : Player.Listener {
@@ -92,19 +88,22 @@ class ExoPlayerSurfaceAcceptanceInstrumentedTest {
             val deadline = start + 85_000L
             while (SystemClock.elapsedRealtime() < deadline && tracker.elapsedSeconds(SystemClock.elapsedRealtime()) < 60L) {
                 val now = SystemClock.elapsedRealtime()
-                val count = renderedFrames.get().coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
                 scenario.onActivity {
+                    val counters = activePlayer.videoDecoderCounters
+                    counters?.ensureUpdated()
+                    renderedFrames = counters?.renderedOutputBufferCount ?: 0
                     visibleState.set(view.isAttachedToWindow && view.isShown && view.width > 0 && view.height > 0 && view.player === activePlayer)
-                    playingState.set(activePlayer.isPlaying)
+                    playingState.set(activePlayer.playerError == null &&
+                        activePlayer.playbackState == Player.STATE_READY && activePlayer.isPlaying)
                 }
-                tracker.update(now, count, playingState.get(), visibleState.get())
+                tracker.update(now, renderedFrames, playingState.get(), visibleState.get())
                 assertNull("Playback failed during the acceptance window", error[0])
                 Thread.sleep(250L)
             }
             val continuousSeconds = tracker.elapsedSeconds(SystemClock.elapsedRealtime())
             val report = "result=" + (if (continuousSeconds >= 60L) "PASS" else "FAIL") +
                 "\nfirst_frame_latency_ms=" + firstLatency +
-                "\nrendered_frame_count=" + renderedFrames.get() +
+                "\nrendered_frame_count=" + renderedFrames +
                 "\ncontinuous_seconds=" + continuousSeconds +
                 "\nplayer_error=" + (error[0]?.errorCodeName ?: "none") +
                 "\ndevice=" + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL +
@@ -112,7 +111,7 @@ class ExoPlayerSurfaceAcceptanceInstrumentedTest {
             Log.i("VIPX_SURFACE_ACCEPTANCE", report)
             File(context.cacheDir, "vipx-surface-acceptance-report.txt").writeText(report)
             assertTrue("Visible rendered output did not remain continuous for 60 seconds:\n" + report, continuousSeconds >= 60L)
-            assertTrue("No rendered video frame batches were observed:\n" + report, renderedFrames.get() > 0L)
+            assertTrue("No rendered video frame batches were observed:\n" + report, renderedFrames > 0)
         } finally {
             runCatching { scenario.onActivity { player?.release() } }
             scenario.close()
