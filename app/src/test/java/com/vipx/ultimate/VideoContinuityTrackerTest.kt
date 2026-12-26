@@ -21,7 +21,11 @@ class VideoContinuityTrackerTest {
                 hasVisibleOutput = true
             )
             if (elapsedMs < 60_000L) {
-                assertEquals("must not pass before 60 seconds at $elapsedMs ms", elapsedMs * 100 / 60_000, progress.toLong())
+                assertEquals(
+                    "must not pass before 60 seconds at $elapsedMs ms",
+                    elapsedMs * 100 / 60_000,
+                    progress.toLong()
+                )
             }
         }
 
@@ -32,28 +36,28 @@ class VideoContinuityTrackerTest {
     fun resetsAfterRenderedOutputGapLongerThanOnePointFiveSeconds() {
         val tracker = VideoContinuityTracker()
         assertEquals(0, tracker.update(1_000, 1, true, true))
-        assertEquals(1, tracker.update(1_500, 2, true, true))
+        assertEquals(1, tracker.update(2_000, 2, true, true))
         // A long gap restarts the continuity window at this newly rendered frame.
-        assertEquals(0, tracker.update(3_500, 3, true, true))
-        assertEquals(1, tracker.update(4_000, 4, true, true))
+        assertEquals(0, tracker.update(4_000, 3, true, true))
+        assertEquals(1, tracker.update(5_000, 4, true, true))
     }
 
     @Test
     fun resetsWhenPlaybackStopsOrPreviewSurfaceIsHidden() {
         val tracker = VideoContinuityTracker()
         assertEquals(0, tracker.update(1_000, 1, true, true))
-        assertEquals(1, tracker.update(1_500, 2, true, true))
-        assertEquals(0, tracker.update(2_000, 3, false, true))
-        assertEquals(0, tracker.update(2_500, 4, true, false))
-        assertEquals(0, tracker.update(3_000, 5, true, true))
+        assertEquals(1, tracker.update(2_000, 2, true, true))
+        assertEquals(0, tracker.update(2_500, 3, false, true))
+        assertEquals(0, tracker.update(3_000, 4, true, false))
+        assertEquals(0, tracker.update(4_000, 5, true, true))
     }
 
     @Test
     fun resetsWhenRenderedFrameCountStopsIncreasingForTooLong() {
         val tracker = VideoContinuityTracker()
         assertEquals(0, tracker.update(1_000, 1, true, true))
-        assertEquals(1, tracker.update(1_500, 2, true, true))
-        assertEquals(0, tracker.update(3_001, 2, true, true))
-        assertEquals(0, tracker.update(3_501, 3, true, true))
+        assertEquals(1, tracker.update(2_000, 2, true, true))
+        assertEquals(0, tracker.update(3_501, 2, true, true))
+        assertEquals(0, tracker.update(4_001, 3, true, true))
     }
 }
