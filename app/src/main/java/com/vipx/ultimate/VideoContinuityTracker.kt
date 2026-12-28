@@ -34,12 +34,13 @@ internal class VideoContinuityTracker(
             return 0
         }
 
-        if (renderedFrameCount < previousRenderedFrameCount) {
-            // Renderer counters can restart after renderer/codec replacement.
-            // Treat the first observed frame in the new counter epoch as a new start.
+        if (previousRenderedFrameCount < 0 || renderedFrameCount < previousRenderedFrameCount) {
+            // Establish a baseline for this observation epoch. The cumulative decoder
+            // counter may include frames rendered before this surface became visible;
+            // never treat that historical count as a fresh frame on the current surface.
             previousRenderedFrameCount = renderedFrameCount
-            lastRenderedFrameAtMs = if (renderedFrameCount > 0) nowMs else null
-            continuityStartedAtMs = if (renderedFrameCount > 0) nowMs else null
+            lastRenderedFrameAtMs = null
+            continuityStartedAtMs = null
             return 0
         }
 
