@@ -44,14 +44,9 @@ internal fun shouldKeepLiveStreamPlaying(
 ): Boolean = hasVisiblePlayerView || (isSelectedAudioStream && hasAudioFocus)
  
 /**
- * A PlayerView being registered is not enough to prove video can be rendered.
- * Require the complete view hierarchy and the actual Media3 output surface to
- * be visible, attached, laid out, and backed by a live Android surface/texture.
- */
-/**
  * View.isShown() checks ancestor visibility, but not their alpha values.
  * Walk the View hierarchy so a fully transparent parent cannot make an
- * invisible preview pass the rendered-output acceptance gate.
+ * invisible preview pass either the lifecycle or rendered-output gate.
  */
 private fun hasVisibleAlphaHierarchy(view: View): Boolean {
     if (!view.isShown) return false
@@ -459,10 +454,9 @@ class MultiStreamPlaybackService : MediaSessionService() {
             // leave no callback path to resume it.
             view.player === player &&
                 view.isAttachedToWindow &&
-                view.isShown &&
+                hasVisibleAlphaHierarchy(view) &&
                 view.width > 0 &&
-                view.height > 0 &&
-                view.alpha > 0f
+                view.height > 0
         }
         val isSelectedAudioStream = audioStreamUrl == url
         player.playWhenReady = shouldKeepLiveStreamPlaying(
