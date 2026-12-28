@@ -148,3 +148,23 @@ The AuthorizationVault source uses Android Keystore AES-GCM, URL-digest preferen
 6. Stop All during retry and then add a new stream; verify the service/session/notification lifecycle restarts cleanly.
 
 No retry, credential, notification, or player source behavior was changed in this section. These are documented source findings and acceptance tests, not claims of runtime validation.
+
+
+### 12. Correction: retry limit is per uninterrupted error burst, not lifetime
+
+A deeper read of the player listener reveals that `networkRetryCounts.remove(url)` runs whenever the player reaches `STATE_READY`. Therefore the three-attempt ceiling applies only until the next READY transition. If playback becomes READY and later encounters another connection failure, the counter starts from zero and another set of up to three retries is possible. The earlier description of "at most three retries" must not be interpreted as a lifetime or session-wide cap.
+
+This behavior may be reasonable for a stream that repeatedly recovers and later suffers a new outage, but it does not protect against a provider/network that alternates briefly between READY and connection errors indefinitely. A future fix should define a deliberate policy (for example, reset the retry budget only after a measured stable-playback interval, and/or enforce a rolling retry budget) and must cancel any stability timer when a stream is removed, replaced, or the service is destroyed. Do not change the policy until that behavior is specified and covered by tests.
+
+### 13. Correction: the in-app operational percentage is not rendered-video evidence
+
+`LiveGridScreen` currently assigns 100 to a stream when its player has no `playerError`, is in `STATE_READY`, and reports `isPlaying`; it averages those values across configured stream entries. It does not observe `Player.Listener.onRenderedFirstFrame`, surface frame delivery, or a continuous 60-second interval. Consequently this percentage is only a player-state indicator. It must not be described as a video visibility, successful rendering, or 60-second acceptance score.
+
+The acceptance design should report separate signals:
+- Player state: preparing / ready / buffering / ended / failed.
+- First rendered frame observed for the current surface attachment.
+- Surface still attached, measured, visible, and bound to the expected player.
+- Continuous observation duration since the first rendered frame, reset on surface loss, player replacement, error, or buffering if the acceptance contract requires uninterrupted playback.
+- 60-second pass only when the same stream/player/surface identity satisfies the complete contract for the full interval.
+
+A first-frame callback alone is insufficient to prove continuous rendering for 60 seconds; frame callbacks or another defensible rendering/continuity signal and lifecycle resets are required. No implementation or runtime claim is made here. Existing READY/isPlaying UI logic remains unchanged pending a separately reviewed metric design.
