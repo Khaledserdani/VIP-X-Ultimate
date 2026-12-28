@@ -60,6 +60,13 @@ class MultiStreamPlaybackService : MediaSessionService() {
     // A full-screen surface temporarily owns this stream and must not be displaced
     // by a floating-preview window created while the activity is visible.
     private val fullScreenPlayerViews = linkedMapOf<String, PlayerView>()
+    // Surface attachment/layout can change after Compose's AndroidView factory/update
+    // callbacks. Observe those transitions so playback is reevaluated once a view is
+    // actually attached and measured, not only when it is first registered.
+    private val surfaceLifecycleListeners = linkedMapOf<
+        PlayerView,
+        Pair<android.view.View.OnAttachStateChangeListener, android.view.View.OnLayoutChangeListener>
+    >()
     private var gridVisible = false
     private var audioStreamUrl: String? = null
     private var audioManager: AudioManager? = null
@@ -274,7 +281,35 @@ class MultiStreamPlaybackService : MediaSessionService() {
     }
 
     @Synchronized
+    private fun registerSurfaceLifecycle(url: String, view: PlayerView) {
+        if (surfaceLifecycleListeners.containsKey(view)) return
+        val attachListener = object : android.view.View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: android.view.View) {
+                synchronized(this@MultiStreamPlaybackService) { updatePlaybackState(url) }
+            }
+            override fun onViewDetachedFromWindow(v: android.view.View) {
+                synchronized(this@MultiStreamPlaybackService) { updatePlaybackState(url) }
+            }
+        }
+        val layoutListener = android.view.View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            synchronized(this@MultiStreamPlaybackService) { updatePlaybackState(url) }
+        }
+        surfaceLifecycleListeners[view] = attachListener to layoutListener
+        view.addOnAttachStateChangeListener(attachListener)
+        view.addOnLayoutChangeListener(layoutListener)
+    }
+
+    @Synchronized
+    private fun unregisterSurfaceLifecycle(view: PlayerView) {
+        surfaceLifecycleListeners.remove(view)?.let { (attachListener, layoutListener) ->
+            view.removeOnAttachStateChangeListener(attachListener)
+            view.removeOnLayoutChangeListener(layoutListener)
+        }
+    }
+
+    @Synchronized
     fun attachPlayerView(url: String, view: PlayerView) {
+        registerSurfaceLifecycle(url, view)
         attachedPlayerViews.getOrPut(url) { linkedSetOf() }.add(view)
         // A Media3 video renderer has one active output surface per player. When the
         // floating window takes ownership, detach the grid surface rather than
@@ -303,6 +338,7 @@ class MultiStreamPlaybackService : MediaSessionService() {
 
     @Synchronized
     fun attachGridPlayerView(url: String, view: PlayerView) {
+        registerSurfaceLifecycle(url, view)
         gridPlayerViews.getOrPut(url) { linkedSetOf() }.add(view)
         attachedPlayerViews.getOrPut(url) { linkedSetOf() }.add(view)
         if (hasFloatingPlayerView(url)) {
@@ -336,6 +372,7 @@ class MultiStreamPlaybackService : MediaSessionService() {
             if (views.isEmpty()) attachedPlayerViews.remove(url)
         }
         view.player = null
+        unregisterSurfaceLifecycle(view)
         restoreGridOutputIfAvailable(url)
         updatePlaybackState(url)
     }
@@ -358,12 +395,16 @@ class MultiStreamPlaybackService : MediaSessionService() {
             if (views.isEmpty()) attachedPlayerViews.remove(url)
         }
         view.player = null
+        unregisterSurfaceLifecycle(view)
         restoreGridOutputIfAvailable(url)
         updatePlaybackState(url)
     }
 
     private fun detachPlayerViews(url: String) {
-        attachedPlayerViews.remove(url)?.forEach { view -> view.player = null }
+        attachedPlayerViews.remove(url)?.forEach { view ->
+            view.player = null
+            unregisterSurfaceLifecycle(view)
+        }
         gridPlayerViews.remove(url)
         fullScreenPlayerViews.remove(url)
         updatePlaybackState(url)
@@ -378,6 +419,9 @@ class MultiStreamPlaybackService : MediaSessionService() {
         // previews consuming decoder, network, and battery resources in the background.
         val hasVisiblePlayerView = attachedPlayerViews[url].orEmpty().any { view ->
             view.player === player &&
+                view.isAttachedToWindow &&
+                view.width > 0 &&
+                view.height > 0 &&
                 view.visibility == android.view.View.VISIBLE &&
                 view.alpha > 0f
         }
@@ -394,7 +438,10 @@ class MultiStreamPlaybackService : MediaSessionService() {
     }
 
     private fun detachAllPlayerViews() {
-        attachedPlayerViews.values.flatten().forEach { view -> view.player = null }
+        attachedPlayerViews.values.flatten().forEach { view ->
+            view.player = null
+            unregisterSurfaceLifecycle(view)
+        }
         attachedPlayerViews.clear()
         gridPlayerViews.clear()
     }
