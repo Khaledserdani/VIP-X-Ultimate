@@ -195,7 +195,7 @@ class BodyAnalysisActivity : ComponentActivity() {
                                         val reports = LocalLlmRuntime.analyzeGarmentTeam(
                                             garmentName = "المعاينة الحالية",
                                             colorName = selectedColor.arabicLabel(),
-                                            styleName = style.name,
+                                            styleName = style.arabicLabel(),
                                             bodyAnalysis = latestBodyAnalysis
                                         )
                                         localTeamResult = reports.joinToString("\n\n") { (role, report) ->
