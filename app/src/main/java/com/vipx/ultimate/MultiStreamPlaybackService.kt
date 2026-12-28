@@ -16,6 +16,7 @@ import android.os.Build
 import android.os.IBinder
 import android.view.SurfaceView
 import android.view.TextureView
+import android.view.View
 import androidx.core.app.NotificationCompat
 import androidx.media3.common.C
 import androidx.media3.common.AudioAttributes as Media3AudioAttributes
@@ -47,14 +48,29 @@ internal fun shouldKeepLiveStreamPlaying(
  * Require the complete view hierarchy and the actual Media3 output surface to
  * be visible, attached, laid out, and backed by a live Android surface/texture.
  */
+/**
+ * View.isShown() checks ancestor visibility, but not their alpha values.
+ * Walk the View hierarchy so a fully transparent parent cannot make an
+ * invisible preview pass the rendered-output acceptance gate.
+ */
+private fun hasVisibleAlphaHierarchy(view: View): Boolean {
+    if (!view.isShown) return false
+    var current: View? = view
+    while (current != null) {
+        if (current.visibility != View.VISIBLE || current.alpha <= 0f) return false
+        current = current.parent as? View
+    }
+    return true
+}
+
 private fun isRenderableVideoOutput(view: PlayerView): Boolean {
-    if (!view.isAttachedToWindow || !view.isShown ||
-        view.width <= 0 || view.height <= 0 || view.alpha <= 0f
+    if (!view.isAttachedToWindow || !hasVisibleAlphaHierarchy(view) ||
+        view.width <= 0 || view.height <= 0
     ) return false
 
     val output = view.videoSurfaceView ?: return false
-    if (!output.isAttachedToWindow || !output.isShown ||
-        output.width <= 0 || output.height <= 0 || output.alpha <= 0f
+    if (!output.isAttachedToWindow || !hasVisibleAlphaHierarchy(output) ||
+        output.width <= 0 || output.height <= 0
     ) return false
 
     return when (output) {
