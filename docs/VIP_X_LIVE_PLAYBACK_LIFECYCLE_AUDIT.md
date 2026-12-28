@@ -156,15 +156,22 @@ A deeper read of the player listener reveals that `networkRetryCounts.remove(url
 
 This behavior may be reasonable for a stream that repeatedly recovers and later suffers a new outage, but it does not protect against a provider/network that alternates briefly between READY and connection errors indefinitely. A future fix should define a deliberate policy (for example, reset the retry budget only after a measured stable-playback interval, and/or enforce a rolling retry budget) and must cancel any stability timer when a stream is removed, replaced, or the service is destroyed. Do not change the policy until that behavior is specified and covered by tests.
 
-### 13. Correction: the in-app operational percentage is not rendered-video evidence
+### 13. Distinguish aggregate player readiness from per-stream rendered-output continuity
 
-`LiveGridScreen` currently assigns 100 to a stream when its player has no `playerError`, is in `STATE_READY`, and reports `isPlaying`; it averages those values across configured stream entries. It does not observe `Player.Listener.onRenderedFirstFrame`, surface frame delivery, or a continuous 60-second interval. Consequently this percentage is only a player-state indicator. It must not be described as a video visibility, successful rendering, or 60-second acceptance score.
+The aggregate percentage at the top of the grid is computed from `STATE_READY` plus `isPlaying`. It is a player-readiness indicator only; it is not proof that a video frame is visible or that the stream passed 60 seconds. The UI now labels it `جاهزية مشغّلات البث` and explicitly tells the user to inspect the per-stream image-continuity indicator.
 
-The acceptance design should report separate signals:
-- Player state: preparing / ready / buffering / ended / failed.
-- First rendered frame observed for the current surface attachment.
-- Surface still attached, measured, visible, and bound to the expected player.
-- Continuous observation duration since the first rendered frame, reset on surface loss, player replacement, error, or buffering if the acceptance contract requires uninterrupted playback.
-- 60-second pass only when the same stream/player/surface identity satisfies the complete contract for the full interval.
+The per-stream `StreamPreview` already uses `VideoContinuityTracker`: it samples `videoDecoderCounters.renderedOutputBufferCount`, requires the player to be playing and `hasVisibleGridOutput(url)` to be true, and resets continuity when no new rendered output is observed for more than 1.5 seconds. This is stronger than READY/isPlaying alone, but it is a decoder-renderer output signal plus a visible-surface predicate, not proof that a human viewed the image or that every frame was correct.
 
-A first-frame callback alone is insufficient to prove continuous rendering for 60 seconds; frame callbacks or another defensible rendering/continuity signal and lifecycle resets are required. No implementation or runtime claim is made here. Existing READY/isPlaying UI logic remains unchanged pending a separately reviewed metric design.
+### 14. Fix: do not count historical decoder frames as fresh output after surface visibility begins
+
+The tracker previously treated its first sampled cumulative `renderedOutputBufferCount` as a newly rendered frame. That count may include output produced before the current grid surface became visible or before the tracker entered its current observation period. This could start the 60-second clock without observing a frame-count increase during the visible period.
+
+The tracker now establishes a baseline on its first valid sample and after playback/surface visibility resets or decoder-counter rollback. It starts continuity only after a subsequent increase in rendered output count. This avoids crediting historical cumulative frames to a newly visible surface. The UI also explicitly separates aggregate player readiness from the per-stream 60-second continuity indicator.
+
+Unit tests were updated to cover:
+- A baseline sample with a non-zero historical frame count does not start continuity.
+- 100% is reached only after 60 seconds from a later observed frame-count increase.
+- Surface-hidden / playback-stopped resets require a fresh baseline before counting again.
+- Long frame gaps, stale output, and renderer counter rollback restart continuity safely.
+
+This remains a source-level correction. No Android unit tests, build, emulator, APK, or handset playback were run in this round. Decoder counter increments and surface behavior still require runtime validation on an actual device and a real authorized stream.
