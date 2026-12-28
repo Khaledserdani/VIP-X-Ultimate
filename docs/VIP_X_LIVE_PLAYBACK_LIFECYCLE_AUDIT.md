@@ -76,3 +76,10 @@ The screen-level `overallOperationalPercent` counts each configured stream as 10
 This means the aggregate percentage can read 100% while one or more cards have not yet demonstrated visible, continuous video. Keep the aggregate label explicitly as decoder/playback operation (not “video verified”), and treat the per-stream 60-second continuity result as the acceptance gate. A later UI change may expose an aggregate “verified streams” count, but it must be derived from the continuity trackers rather than reusing READY/isPlaying.
 
 No code change was made for this finding in this audit pass; changing the display contract without checking all existing labels and tests could misrepresent current behavior.
+
+
+### 7. Surface lifecycle predicate hardened on the audit branch
+
+The audit branch now aligns the general playback-surface predicate with the visible-grid requirements: a view must still reference the exact service-owned player, be attached to a window, have non-zero measured width and height, be VISIBLE, and have non-zero alpha. To avoid the attach-order deadlock identified above, the service registers per-PlayerView attach-state and layout listeners. Playback state is reevaluated when the view attaches, detaches, or receives a new layout, rather than relying only on the initial Compose registration callback. Listener registrations are removed when the view is detached from service ownership or when all views are torn down.
+
+This is a source-level correction only. It has not been compiled or exercised on Android in this pass. In particular, verify on-device that Compose AndroidView creation, overlay ownership handoff, full-screen transitions, and reattachment after Activity stop all trigger the intended state changes without a black preview or an unintended paused player. The 60-second rendered-frame acceptance remains mandatory.
