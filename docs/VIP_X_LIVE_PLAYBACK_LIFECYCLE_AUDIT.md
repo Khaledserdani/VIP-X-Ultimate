@@ -128,3 +128,23 @@ The service is a Media3 `MediaSessionService`. It creates a MediaSession when a 
 This confirms two notification-producing paths in source, but not that two notifications will necessarily be visible simultaneously on every supported Android/Media3 version. The Media3 provider's runtime behavior, foreground promotion timing, notification permission behavior, and cancellation ordering must be observed on devices. Keep both actions and paths intact until that matrix is tested.
 
 No source change was made: deleting the app notification risks losing its explicit “إيقاف الكل” action; deleting or bypassing the Media3 notification lifecycle risks breaking the foreground media-session contract.
+
+
+### 11. Recovery path and protected-stream credential review
+
+The source implements a bounded retry path for only two transient network error codes: connection failure and connection timeout. It schedules at most three retries with exponential delays from a one-second base. A later `STATE_READY` clears the retry counter and pending callback. DRM, authorization, malformed-media, and decoder errors do not enter this retry path. This is a deliberate and appropriately narrow boundary; broadening retries to protected-session or decoder failures could hide permanent errors and create repeated license requests.
+
+On terminal failure, the service removes the failed player from the active map, updates the MediaSession target, clears audio selection if needed, detaches registered PlayerViews, notifies stream observers, and releases the player. On retry, it verifies that the map still points to the same failed player before preparing it again, which prevents a stale retry callback from reviving a replaced player. Stop and Stop All cancel pending retry callbacks before releasing players.
+
+The AuthorizationVault source uses Android Keystore AES-GCM, URL-digest preference keys, URL-bound authenticated data, an eight-hour expiry, and CR/LF rejection with an 8192-character bound. Legacy 24-hour entries are converted to the remaining eight-hour lifetime rather than receiving a fresh eight hours. The vault's load/prune paths remove expired or malformed entries. This source review does not establish hardware-backed key storage on a particular device, nor does it prove provider acceptance of any Authorization value.
+
+#### Remaining recovery cases for device acceptance
+
+1. Force a transient network failure and verify no more than three retries occur, with no retry after a permanent DRM/Authorization/decoder error.
+2. Stop a stream while its retry delay is pending; verify the stale callback cannot recreate playback.
+3. Replace credentials for an existing protected URL while its prior player is active; verify the old player is detached/released before the new authorization is used.
+4. Expire or invalidate a vault entry and verify the UI requests fresh credentials without logging or exposing the header.
+5. Remove the currently selected audio stream during retry and verify audio focus, MediaSession target, and notification state converge to the remaining streams.
+6. Stop All during retry and then add a new stream; verify the service/session/notification lifecycle restarts cleanly.
+
+No retry, credential, notification, or player source behavior was changed in this section. These are documented source findings and acceptance tests, not claims of runtime validation.
