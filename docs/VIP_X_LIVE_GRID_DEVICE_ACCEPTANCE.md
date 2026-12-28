@@ -47,6 +47,18 @@ Record for every run: device model, Android version, stream type, resolution, co
 - [ ] Background/foreground the app during buffering and active playback.
 - [ ] Force-stop and relaunch; confirm only persisted stream configuration is restored, not a claim that in-memory playback sessions survived.
 
+## 4. MediaSession and notification lifecycle
+
+- [ ] With one stream active, confirm the expected playback notification is visible and does not appear twice.
+- [ ] Add a second stream and switch the selected audible stream; confirm the platform media session follows the selected stream without losing the grid players.
+- [ ] Use the notification's app-owned “إيقاف الكل” action; confirm every player and surface is released and all playback notifications disappear.
+- [ ] Use the platform media-button STOP action; confirm it stops the session's current target stream without silently stopping unrelated streams.
+- [ ] Remove or fail the current MediaSession target while another stream remains; confirm the session moves to a remaining stream.
+- [ ] Stop the final stream, then start a new stream; confirm a fresh session and notification can be created.
+- [ ] Repeat with audio focus loss and regain; confirm the session target and audible-stream selection remain truthful.
+
+Record Android version, visible notification count, action used, active stream count before/after, and any system notification behavior. Do not treat source inspection as a pass for these device checks.
+
 ## 4. Audio focus
 
 - [ ] All previews start muted.

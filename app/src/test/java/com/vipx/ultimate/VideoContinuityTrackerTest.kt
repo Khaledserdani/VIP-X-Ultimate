@@ -5,14 +5,17 @@ import org.junit.Test
 
 class VideoContinuityTrackerTest {
     @Test
-    fun reachesOneHundredOnlyAfterSixtyContinuousSecondsOfRenderedOutput() {
+    fun reachesOneHundredOnlyAfterSixtySecondsOfNewlyObservedRenderedOutput() {
         val tracker = VideoContinuityTracker()
-        var renderedFrames = 0
-        var progress = 0
+        var renderedFrames = 15
 
-        // Sample every 500 ms, matching the UI poll interval. The first rendered
-        // output starts the clock; a full 60 seconds must elapse before 100%.
-        for (elapsedMs in 0L..60_000L step 500L) {
+        // First sample is only a baseline: its cumulative count may include frames
+        // rendered before this surface/observation epoch became visible.
+        assertEquals(0, tracker.update(10_000L, renderedFrames, true, true))
+        assertEquals(0L, tracker.elapsedSeconds(10_000L))
+
+        var progress = 0
+        for (elapsedMs in 500L..60_500L step 500L) {
             renderedFrames += 15
             progress = tracker.update(
                 nowMs = 10_000L + elapsedMs,
@@ -20,76 +23,81 @@ class VideoContinuityTrackerTest {
                 isPlaying = true,
                 hasVisibleOutput = true
             )
+            val expectedSeconds = (elapsedMs - 500L) / 1_000L
             assertEquals(
                 "elapsed seconds at $elapsedMs ms",
-                elapsedMs / 1_000L,
+                expectedSeconds,
                 tracker.elapsedSeconds(10_000L + elapsedMs)
             )
-            if (elapsedMs < 60_000L) {
+            if (elapsedMs < 60_500L) {
                 assertEquals(
                     "must not pass before 60 seconds at $elapsedMs ms",
-                    elapsedMs * 100 / 60_000,
+                    (elapsedMs - 500L) * 100 / 60_000,
                     progress.toLong()
                 )
             }
         }
 
         assertEquals(100, progress)
-        assertEquals(60L, tracker.elapsedSeconds(70_000L))
+        assertEquals(60L, tracker.elapsedSeconds(70_500L))
     }
 
     @Test
     fun resetsAfterRenderedOutputGapLongerThanOnePointFiveSeconds() {
         val tracker = VideoContinuityTracker()
-        assertEquals(0, tracker.update(1_000, 1, true, true))
-        assertEquals(1, tracker.update(2_000, 2, true, true))
-        // A long gap restarts the continuity window at this newly rendered frame.
-        assertEquals(0, tracker.update(4_000, 3, true, true))
-        assertEquals(1, tracker.update(5_000, 4, true, true))
+        assertEquals(0, tracker.update(1_000L, 1, true, true)) // baseline
+        assertEquals(0, tracker.update(2_000L, 2, true, true)) // first fresh frame
+        assertEquals(1, tracker.update(3_000L, 3, true, true))
+        // A long gap restarts at the newly observed frame.
+        assertEquals(0, tracker.update(5_000L, 4, true, true))
+        assertEquals(1, tracker.update(6_000L, 5, true, true))
     }
 
     @Test
     fun resetsWhenPlaybackStopsOrPreviewSurfaceIsHidden() {
         val tracker = VideoContinuityTracker()
-        assertEquals(0, tracker.update(1_000, 1, true, true))
-        assertEquals(1, tracker.update(2_000, 2, true, true))
-        assertEquals(0, tracker.update(2_500, 3, false, true))
-        assertEquals(0, tracker.update(3_000, 4, true, false))
-        assertEquals(0, tracker.update(4_000, 5, true, true))
+        assertEquals(0, tracker.update(1_000L, 1, true, true)) // baseline
+        assertEquals(0, tracker.update(2_000L, 2, true, true))
+        assertEquals(1, tracker.update(3_000L, 3, true, true))
+        assertEquals(0, tracker.update(3_500L, 4, false, true))
+        assertEquals(0, tracker.update(4_000L, 5, true, false))
+        assertEquals(0, tracker.update(5_000L, 6, true, true)) // fresh baseline
+        assertEquals(0, tracker.update(5_500L, 7, true, true)) // new start
     }
 
     @Test
     fun elapsedTimeCannotPassWhenTheLastRenderedFrameIsStale() {
         val tracker = VideoContinuityTracker()
-        for (time in 1_000L..61_000L step 1_000L) {
+        tracker.update(1_000L, 1, true, true) // baseline
+        for (time in 2_000L..62_000L step 1_000L) {
             tracker.update(time, (time / 1_000L).toInt(), true, true)
         }
 
-        assertEquals(60L, tracker.elapsedSeconds(61_000L))
-        // A frozen renderer just after the nominal 60-second mark must not pass.
-        assertEquals(0L, tracker.elapsedSeconds(62_501L))
-        assertEquals(0, tracker.update(62_501L, 61, true, true))
+        assertEquals(60L, tracker.elapsedSeconds(62_000L))
+        assertEquals(0L, tracker.elapsedSeconds(63_501L))
+        assertEquals(0, tracker.update(63_501L, 62, true, true))
     }
 
     @Test
-    fun rendererCounterRollbackStartsANewContinuityWindow() {
+    fun rendererCounterRollbackStartsWithANewBaseline() {
         val tracker = VideoContinuityTracker()
-        assertEquals(0, tracker.update(1_000L, 100, true, true))
-        assertEquals(1, tracker.update(2_000L, 130, true, true))
+        assertEquals(0, tracker.update(1_000L, 100, true, true)) // baseline
+        assertEquals(0, tracker.update(2_000L, 130, true, true)) // first frame
+        assertEquals(1, tracker.update(3_000L, 160, true, true))
 
-        // Simulate ExoPlayer/codec counter reset while output continues.
-        assertEquals(0, tracker.update(2_100L, 1, true, true))
-        assertEquals(0L, tracker.elapsedSeconds(2_100L))
-        assertEquals(1, tracker.update(3_100L, 31, true, true))
-        assertEquals(1L, tracker.elapsedSeconds(3_100L))
+        assertEquals(0, tracker.update(3_100L, 1, true, true))
+        assertEquals(0L, tracker.elapsedSeconds(3_100L))
+        assertEquals(0, tracker.update(4_100L, 31, true, true))
+        assertEquals(1, tracker.update(5_100L, 61, true, true))
     }
 
     @Test
     fun resetsWhenRenderedFrameCountStopsIncreasingForTooLong() {
         val tracker = VideoContinuityTracker()
-        assertEquals(0, tracker.update(1_000, 1, true, true))
-        assertEquals(1, tracker.update(2_000, 2, true, true))
-        assertEquals(0, tracker.update(3_501, 2, true, true))
-        assertEquals(0, tracker.update(4_001, 3, true, true))
+        assertEquals(0, tracker.update(1_000L, 1, true, true)) // baseline
+        assertEquals(0, tracker.update(2_000L, 2, true, true))
+        assertEquals(1, tracker.update(3_000L, 3, true, true))
+        assertEquals(0, tracker.update(4_501L, 3, true, true))
+        assertEquals(0, tracker.update(5_001L, 4, true, true))
     }
 }

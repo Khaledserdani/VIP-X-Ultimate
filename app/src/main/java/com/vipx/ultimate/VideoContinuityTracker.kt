@@ -14,6 +14,7 @@ internal class VideoContinuityTracker(
     private var previousRenderedFrameCount = -1
     private var lastRenderedFrameAtMs: Long? = null
     private var continuityStartedAtMs: Long? = null
+    private var needsFreshBaseline = true
 
     fun update(
         nowMs: Long,
@@ -34,12 +35,15 @@ internal class VideoContinuityTracker(
             return 0
         }
 
-        if (renderedFrameCount < previousRenderedFrameCount) {
-            // Renderer counters can restart after renderer/codec replacement.
-            // Treat the first observed frame in the new counter epoch as a new start.
+        if (needsFreshBaseline || previousRenderedFrameCount < 0 ||
+            renderedFrameCount < previousRenderedFrameCount) {
+            // Establish a baseline for this observation epoch. The cumulative decoder
+            // counter may include frames rendered before this surface became visible;
+            // never treat that historical count as a fresh frame on the current surface.
             previousRenderedFrameCount = renderedFrameCount
-            lastRenderedFrameAtMs = if (renderedFrameCount > 0) nowMs else null
-            continuityStartedAtMs = if (renderedFrameCount > 0) nowMs else null
+            lastRenderedFrameAtMs = null
+            continuityStartedAtMs = null
+            needsFreshBaseline = false
             return 0
         }
 
@@ -77,5 +81,6 @@ internal class VideoContinuityTracker(
         previousRenderedFrameCount = renderedFrameCount
         lastRenderedFrameAtMs = null
         continuityStartedAtMs = null
+        needsFreshBaseline = true
     }
 }

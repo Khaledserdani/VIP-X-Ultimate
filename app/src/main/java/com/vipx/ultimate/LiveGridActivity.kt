@@ -306,7 +306,7 @@ private fun LiveGridScreen(
         Text(message, color = Color(0xFF9FB2C7), fontSize = 11.sp)
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("مؤشر عمل VIP X", color = GridAccent, fontSize = 12.sp)
+                Text("جاهزية مشغّلات البث", color = GridAccent, fontSize = 12.sp)
                 Text("$overallOperationalPercent%", color = Color.White, fontSize = 12.sp)
             }
             LinearProgressIndicator(
@@ -316,7 +316,7 @@ private fun LiveGridScreen(
                 trackColor = GridPanel
             )
             Text(
-                if (streams.isEmpty()) "لا توجد بثوث نشطة" else "النسبة = البثوث التي تعمل فعلياً ÷ إجمالي البثوث المدرجة؛ 100% يعني أن جميعها READY وتعمل.",
+                if (streams.isEmpty()) "لا توجد بثوث مدرجة" else "هذه النسبة تقيس READY و isPlaying فقط؛ لا تثبت ظهور الصورة أو اجتياز اختبار 60 ثانية. تحقق من مؤشر ثبات الصورة داخل بطاقة كل بث.",
                 color = Color(0xFF9FB2C7), fontSize = 9.sp
             )
         }
