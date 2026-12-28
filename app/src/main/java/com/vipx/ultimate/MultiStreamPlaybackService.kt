@@ -14,6 +14,9 @@ import android.net.Uri
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
+import android.view.SurfaceView
+import android.view.TextureView
+import android.view.View
 import androidx.core.app.NotificationCompat
 import androidx.media3.common.C
 import androidx.media3.common.AudioAttributes as Media3AudioAttributes
@@ -39,6 +42,38 @@ internal fun shouldKeepLiveStreamPlaying(
     isSelectedAudioStream: Boolean,
     hasAudioFocus: Boolean
 ): Boolean = hasVisiblePlayerView || (isSelectedAudioStream && hasAudioFocus)
+ 
+/**
+ * View.isShown() checks ancestor visibility, but not their alpha values.
+ * Walk the View hierarchy so a fully transparent parent cannot make an
+ * invisible preview pass either the lifecycle or rendered-output gate.
+ */
+private fun hasVisibleAlphaHierarchy(view: View): Boolean {
+    if (!view.isShown) return false
+    var current: View? = view
+    while (current != null) {
+        if (current.visibility != View.VISIBLE || current.alpha <= 0f) return false
+        current = current.parent as? View
+    }
+    return true
+}
+
+private fun isRenderableVideoOutput(view: PlayerView): Boolean {
+    if (!view.isAttachedToWindow || !hasVisibleAlphaHierarchy(view) ||
+        view.width <= 0 || view.height <= 0
+    ) return false
+
+    val output = view.videoSurfaceView ?: return false
+    if (!output.isAttachedToWindow || !hasVisibleAlphaHierarchy(output) ||
+        output.width <= 0 || output.height <= 0
+    ) return false
+
+    return when (output) {
+        is SurfaceView -> output.holder.surface.isValid
+        is TextureView -> output.isAvailable
+        else -> false
+    }
+}
 
 @OptIn(UnstableApi::class)
 class MultiStreamPlaybackService : MediaSessionService() {
@@ -271,12 +306,7 @@ class MultiStreamPlaybackService : MediaSessionService() {
         // Count output as visible only while the actual surface host is attached,
         // laid out, visible, and still bound to this exact service-owned player.
         return gridVisible && gridPlayerViews[url].orEmpty().any { view ->
-            view.player === player &&
-                view.isAttachedToWindow &&
-                view.width > 0 &&
-                view.height > 0 &&
-                view.visibility == android.view.View.VISIBLE &&
-                view.alpha > 0f
+            view.player === player && isRenderableVideoOutput(view)
         }
     }
 
@@ -418,12 +448,15 @@ class MultiStreamPlaybackService : MediaSessionService() {
         // remain registered while they own presentation. This avoids hidden muted
         // previews consuming decoder, network, and battery resources in the background.
         val hasVisiblePlayerView = attachedPlayerViews[url].orEmpty().any { view ->
+            // Keep lifecycle ownership separate from the stricter rendered-output
+            // acceptance gate. Surface creation is asynchronous; pausing the player
+            // until SurfaceHolder reports validity could prevent the first frame and
+            // leave no callback path to resume it.
             view.player === player &&
                 view.isAttachedToWindow &&
+                hasVisibleAlphaHierarchy(view) &&
                 view.width > 0 &&
-                view.height > 0 &&
-                view.visibility == android.view.View.VISIBLE &&
-                view.alpha > 0f
+                view.height > 0
         }
         val isSelectedAudioStream = audioStreamUrl == url
         player.playWhenReady = shouldKeepLiveStreamPlaying(
