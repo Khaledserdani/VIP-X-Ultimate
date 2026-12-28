@@ -61,7 +61,7 @@ jobs:
           "$APKSIGNER" verify --verbose "$APK"
           AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)"
           test -n "$AAPT"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.vipx.ultimate' versionCode='10' versionName='2.3.3'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.vipx.ultimate' versionCode='14' versionName='2.7.0'"
           sha256sum "$APK"
           file "$APK"
           ls -lh "$APK"
