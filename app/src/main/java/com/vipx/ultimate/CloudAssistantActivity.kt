@@ -32,6 +32,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.io.ByteArrayOutputStream
 
 
 @Composable
@@ -158,8 +159,21 @@ private fun CloudAssistantScreen(context: Context, onBack: () -> Unit) {
         if (uri != null) scope.launch {
             try {
                 val content = withContext(Dispatchers.IO) {
-                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: throw IllegalStateException("تعذر فتح الملف")
-                    if (bytes.size > 1_000_000) throw IllegalStateException("الملف أكبر من حد القراءة 1 ميغابايت")
+                    val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+                        val output = ByteArrayOutputStream()
+                        val buffer = ByteArray(8 * 1024)
+                        var total = 0
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            if (total > 1_000_000) {
+                                throw IllegalStateException("الملف أكبر من حد القراءة 1 ميغابايت")
+                            }
+                            output.write(buffer, 0, count)
+                        }
+                        output.toByteArray()
+                    } ?: throw IllegalStateException("تعذر فتح الملف")
                     String(bytes, Charsets.UTF_8)
                 }
                 attachedFileName = uri.lastPathSegment?.substringAfterLast("/") ?: "ملف مرفق"
