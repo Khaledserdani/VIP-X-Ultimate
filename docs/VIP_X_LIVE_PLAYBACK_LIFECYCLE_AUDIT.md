@@ -67,3 +67,12 @@ This is intentionally bounded. Do not expand retries to authorization, DRM, deco
 ## Verification statement
 
 This document records source observations and next actions only. It does not claim a build passed, tests passed, a stream rendered, Widevine worked, or 60 seconds of playback were achieved.
+
+
+### 6. The aggregate operational percentage is not a video-output acceptance metric
+
+The screen-level `overallOperationalPercent` counts each configured stream as 100 only when its player has no error, is in `STATE_READY`, and reports `isPlaying`. It does not include rendered-frame counters, visible PlayerView attachment/layout, or the per-stream 60-second continuity tracker. The per-stream tracker separately samples rendered output-buffer counts and `hasVisibleGridOutput`, so the UI already has a stronger signal at card level.
+
+This means the aggregate percentage can read 100% while one or more cards have not yet demonstrated visible, continuous video. Keep the aggregate label explicitly as decoder/playback operation (not “video verified”), and treat the per-stream 60-second continuity result as the acceptance gate. A later UI change may expose an aggregate “verified streams” count, but it must be derived from the continuity trackers rather than reusing READY/isPlaying.
+
+No code change was made for this finding in this audit pass; changing the display contract without checking all existing labels and tests could misrepresent current behavior.
