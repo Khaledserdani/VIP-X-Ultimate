@@ -83,3 +83,31 @@ No code change was made for this finding in this audit pass; changing the displa
 The audit branch now aligns the general playback-surface predicate with the visible-grid requirements: a view must still reference the exact service-owned player, be attached to a window, have non-zero measured width and height, be VISIBLE, and have non-zero alpha. To avoid the attach-order deadlock identified above, the service registers per-PlayerView attach-state and layout listeners. Playback state is reevaluated when the view attaches, detaches, or receives a new layout, rather than relying only on the initial Compose registration callback. Listener registrations are removed when the view is detached from service ownership or when all views are torn down.
 
 This is a source-level correction only. It has not been compiled or exercised on Android in this pass. In particular, verify on-device that Compose AndroidView creation, overlay ownership handoff, full-screen transitions, and reattachment after Activity stop all trigger the intended state changes without a black preview or an unintended paused player. The 60-second rendered-frame acceptance remains mandatory.
+
+
+### 8. Grid, floating, and full-screen ownership handoff review
+
+The current ownership paths were traced across `MultiStreamPlaybackService`, `FloatingStreamsOverlayService`, `LiveGridActivity`, and the Compose `StreamPreview`:
+
+- Grid attachment registers the view and binds the service-owned player only while the grid is visible and no non-grid view owns that stream.
+- Floating overlay creation first detaches any previous overlay views, then attaches new PlayerViews to the existing players. Closing/rebuilding the overlay detaches those views and attempts to restore the grid surface.
+- Full-screen attachment uses the same service-owned player and records a full-screen owner. The stream is excluded from the floating-preview URL list. Detaching full-screen removes that owner and attempts to restore a visible grid surface.
+- Activity stop marks the grid hidden and clears grid player bindings; activity start marks it visible and restores a grid output where no floating/full-screen owner blocks it.
+- Stop All and terminal stream removal detach registered views before releasing the player.
+
+No second ExoPlayer is created by the inspected overlay/full-screen attachment methods. This is a source observation, not runtime proof of a single decoder or uninterrupted stream.
+
+#### Remaining edge cases / no change made
+
+1. `surfaceLifecycleListeners` is keyed by PlayerView, while each listener closes over the URL supplied at first registration. Current Compose grid items are keyed by stream URL and overlay/full-screen code creates fresh views, so no concrete URL-reuse path was found in the inspected call sites. If a future caller reuses one PlayerView for a different URL without unregistering it, its callbacks could reevaluate the old URL. Keep this invariant explicit or change the registry to store/update the current URL before introducing view reuse.
+2. The overlay rebuild sequence temporarily detaches old views before attaching replacements. This can briefly set `playWhenReady=false` for a muted stream until the replacement view is attached and laid out. The lifecycle listeners are intended to restart it after attachment/layout; only a device run can establish whether this handoff causes a visible interruption.
+3. Full-screen handoff spans Activity lifecycle and Compose disposal ordering. Source paths restore the grid only when the grid is visible and no non-grid owner remains; this needs repeated open/close testing on device.
+4. A view's registration and its actual WindowManager attachment are separate events. The listener callback updates playback state but does not itself rebind a player. Current attach methods perform the binding, while lifecycle callbacks only reevaluate whether the bound view is eligible. Do not assume a detached view will be rebound solely because it later reattaches.
+
+#### Notification and service lifecycle clarification
+
+The app-owned notification is posted with `NotificationManager.notify`; it does not itself call `startForeground`. The service extends Media3 `MediaSessionService`, which has its own session/foreground-notification lifecycle. The code also starts the service after adding a player and cancels the app-owned notification when the final player is removed. Therefore, two notification surfaces may coexist, but the source alone does not prove their exact presentation or duplication behavior on supported Android versions.
+
+The Arabic app-owned “إيقاف الكل” action and the MediaSession STOP command have different scopes: the app notification stops all streams, while the MediaSession callback stops only the current session target. Preserve that distinction unless the product behavior is deliberately redesigned and tested. The acceptance checklist now covers notification count, both stop actions, target changes, and starting a new stream after an empty state.
+
+No source behavior was changed in this section. The review did not justify deleting either notification path or changing stop-command scope without device evidence.
