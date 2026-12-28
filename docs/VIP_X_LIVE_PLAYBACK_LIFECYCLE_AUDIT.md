@@ -111,3 +111,20 @@ The app-owned notification is posted with `NotificationManager.notify`; it does 
 The Arabic app-owned “إيقاف الكل” action and the MediaSession STOP command have different scopes: the app notification stops all streams, while the MediaSession callback stops only the current session target. Preserve that distinction unless the product behavior is deliberately redesigned and tested. The acceptance checklist now covers notification count, both stop actions, target changes, and starting a new stream after an empty state.
 
 No source behavior was changed in this section. The review did not justify deleting either notification path or changing stop-command scope without device evidence.
+
+
+### 9. Full-screen activity teardown and MediaSession command scope
+
+The inspected `PlayerActivity` creates its PlayerView before binding the service, attaches that view to the existing service player after the binder arrives, and detaches it in `onDestroy`. The activity removes its temporary Authorization value from the launch Intent during creation and clears the in-memory field during teardown. It does not construct a second ExoPlayer.
+
+The MediaSession STOP callback is intentionally narrower than the app notification action: it stops the current MediaSession target stream, whereas `ACTION_STOP_ALL` calls `stopAll()`. The target is reassigned to the selected audible stream when valid, otherwise the first remaining stream. This behavior is internally consistent in the inspected source; it should not be silently changed to “stop all” because that would alter the platform media-control contract.
+
+One lifecycle caveat remains: full-screen ownership is registered only after the service connection callback runs. Until then, the floating overlay's stream-change refresh can still include that URL. Once full-screen attachment completes, the service's URL filter excludes it and the overlay refresh should remove its duplicate surface. This is a short handoff race worth exercising with the overlay already open while entering full-screen. Source review cannot establish whether the transient surface swap is visually seamless.
+
+### 10. Foreground and notification lifecycle: source conclusions
+
+The service is a Media3 `MediaSessionService`. It creates a MediaSession when a player is added, calls `startService` for the playback service, and also posts a separate app notification with its own app-defined notification ID. The service does not directly call `startForeground` in the inspected source; foreground playback notification behavior is delegated to Media3's `MediaSessionService` lifecycle. The application notification is independently posted/cancelled through `NotificationManager`.
+
+This confirms two notification-producing paths in source, but not that two notifications will necessarily be visible simultaneously on every supported Android/Media3 version. The Media3 provider's runtime behavior, foreground promotion timing, notification permission behavior, and cancellation ordering must be observed on devices. Keep both actions and paths intact until that matrix is tested.
+
+No source change was made: deleting the app notification risks losing its explicit “إيقاف الكل” action; deleting or bypassing the Media3 notification lifecycle risks breaking the foreground media-session contract.
