@@ -7,6 +7,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -29,6 +30,30 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
+private fun ModernGarmentColor.arabicLabel(): String = when (this) {
+    ModernGarmentColor.BLACK -> "أسود"
+    ModernGarmentColor.WHITE -> "أبيض"
+    ModernGarmentColor.IVORY -> "عاجي"
+    ModernGarmentColor.CHAMPAGNE -> "شامبانيا"
+    ModernGarmentColor.DUSTY_ROSE -> "وردي غباري"
+    ModernGarmentColor.BURGUNDY -> "عنابي"
+    ModernGarmentColor.EMERALD -> "زمردي"
+    ModernGarmentColor.SAPPHIRE -> "أزرق ياقوتي"
+    ModernGarmentColor.LAVENDER -> "لافندر"
+    ModernGarmentColor.POWDER_BLUE -> "أزرق بودري"
+    ModernGarmentColor.SILVER_GREY -> "رمادي فضي"
+    ModernGarmentColor.MOCHA -> "موكا"
+    ModernGarmentColor.TERRACOTTA -> "طوبي"
+}
+
+private fun SheerGarmentStyle.arabicLabel(): String = when (this) {
+    SheerGarmentStyle.CHIFFON_OVERLAY -> "شيفون"
+    SheerGarmentStyle.TULLE_LAYERED -> "تول"
+    SheerGarmentStyle.LACE_OVERLAY -> "دانتيل"
+    SheerGarmentStyle.ORGANZA_LAYER -> "أورغانزا"
+    SheerGarmentStyle.MESH_PANEL -> "شبكي"
+}
+
 class BodyAnalysisActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,6 +66,8 @@ class BodyAnalysisActivity : ComponentActivity() {
                 onSurface = Color.White
             )) {
                 var mode by remember { mutableStateOf("screen") }
+                var selectedColor by remember { mutableStateOf(ModernGarmentColor.CHAMPAGNE) }
+                var selectedStyle by remember { mutableStateOf(SheerGarmentStyle.CHIFFON_OVERLAY) }
                 var screenStartRequest by remember { mutableIntStateOf(0) }
                 var cameraStartRequest by remember { mutableIntStateOf(0) }
                 var latestBodyAnalysis by remember { mutableStateOf("") }
@@ -48,8 +75,8 @@ class BodyAnalysisActivity : ComponentActivity() {
                 var localTeamBusy by remember { mutableStateOf(false) }
                 var lastBodyAnalysisUpdateMs by remember { mutableLongStateOf(0L) }
                 val scope = rememberCoroutineScope()
-                val color = "#42E3C2"
-                val style = SheerGarmentStyle.CHIFFON_OVERLAY
+                val color = selectedColor.hex
+                val style = selectedStyle
                 Column(
                     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -63,6 +90,32 @@ class BodyAnalysisActivity : ComponentActivity() {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         FilterChip(selected = mode == "image", onClick = { mode = "image" }, label = { Text("صورة") })
                         FilterChip(selected = mode == "video", onClick = { mode = "video" }, label = { Text("فيديو") })
+                    }
+                    Text("لون الملابس")
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        ModernGarmentColor.values().forEach { option ->
+                            FilterChip(
+                                selected = selectedColor == option,
+                                onClick = { selectedColor = option },
+                                label = { Text(option.arabicLabel()) }
+                            )
+                        }
+                    }
+                    Text("نوع القماش")
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        SheerGarmentStyle.values().forEach { option ->
+                            FilterChip(
+                                selected = selectedStyle == option,
+                                onClick = { selectedStyle = option },
+                                label = { Text(option.arabicLabel()) }
+                            )
+                        }
                     }
                     when (mode) {
                         "screen" -> {
@@ -141,7 +194,7 @@ class BodyAnalysisActivity : ComponentActivity() {
                                         LocalLlmRuntime.initialize(this@BodyAnalysisActivity)
                                         val reports = LocalLlmRuntime.analyzeGarmentTeam(
                                             garmentName = "المعاينة الحالية",
-                                            colorName = color,
+                                            colorName = selectedColor.arabicLabel(),
                                             styleName = style.name,
                                             bodyAnalysis = latestBodyAnalysis
                                         )
