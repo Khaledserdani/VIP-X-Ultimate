@@ -264,6 +264,10 @@ private fun MediaLibraryScreen(
 ) {
     var selectedUri by remember(initialSharedMedia) { mutableStateOf(initialSharedMedia.firstOrNull()?.first) }
     var selectedMime by remember(initialSharedMedia) { mutableStateOf(initialSharedMedia.firstOrNull()?.second.orEmpty()) }
+    var pickedMedia by remember { mutableStateOf(emptyList<Pair<Uri, String>>()) }
+    val availableMedia = remember(initialSharedMedia, pickedMedia) {
+        (initialSharedMedia + pickedMedia).distinctBy { it.first }
+    }
     var encryptedSource by remember { mutableStateOf<Uri?>(null) }
     var encryptedMime by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -279,17 +283,28 @@ private fun MediaLibraryScreen(
     }
     val scope = rememberCoroutineScope()
 
-    val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            clearDecryptedCache()
-            encryptedSource = null
-            encryptedMime = ""
-            password = ""
-            onPersistPermission(uri)
-            selectedUri = uri
-            selectedMime = mimeFor(uri)
-            message = if (selectedMime.startsWith("image/")) "صورة محددة" else
-                if (selectedMime.startsWith("video/")) "فيديو محدد" else "نوع الملف غير مدعوم للمعاينة."
+    val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) {
+            val imported = uris.mapNotNull { uri ->
+                val mime = mimeFor(uri)
+                if (mime.startsWith("image/") || mime.startsWith("video/")) {
+                    onPersistPermission(uri)
+                    uri to mime
+                } else null
+            }
+            if (imported.isNotEmpty()) {
+                clearDecryptedCache()
+                encryptedSource = null
+                encryptedMime = ""
+                password = ""
+                pickedMedia = (pickedMedia + imported).distinctBy { it.first }
+                val first = imported.first()
+                selectedUri = first.first
+                selectedMime = first.second
+                message = "تمت إضافة " + imported.size + " ملف/ملفات. اختر أي عنصر من القائمة لمعاينته."
+            } else {
+                message = "لم يتم العثور على صور أو فيديوهات مدعومة ضمن الاختيار."
+            }
         }
     }
 
@@ -356,20 +371,20 @@ private fun MediaLibraryScreen(
             Text("فتح الصور والفيديوهات العادية وملفات VIPXENC التي تملك كلمة مرورها.", color = Color.LightGray)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 Button(onClick = { mediaPicker.launch(arrayOf("image/*", "video/*")) }, modifier = Modifier.weight(1f)) {
-                    Text("صور وفيديو")
+                    Text("اختيار عدة ملفات")
                 }
                 OutlinedButton(onClick = { encryptedPicker.launch(arrayOf("*/*")) }, modifier = Modifier.weight(1f)) {
                     Text("ملف مشفّر")
                 }
             }
 
-            if (initialSharedMedia.size > 1) {
-                Text("العناصر المستلمة (" + initialSharedMedia.size + ") — اختر ما تريد معاينته:", color = Color.LightGray)
+            if (availableMedia.size > 1) {
+                Text("عناصر المكتبة (" + availableMedia.size + ") — اختر ما تريد معاينته:", color = Color.LightGray)
                 Row(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    initialSharedMedia.forEachIndexed { index, item ->
+                    availableMedia.forEachIndexed { index, item ->
                         OutlinedButton(
                             onClick = {
                                 if (selectedUri?.scheme == "file") clearDecryptedCache()
