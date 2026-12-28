@@ -437,7 +437,16 @@ class MultiStreamPlaybackService : MediaSessionService() {
         // remain registered while they own presentation. This avoids hidden muted
         // previews consuming decoder, network, and battery resources in the background.
         val hasVisiblePlayerView = attachedPlayerViews[url].orEmpty().any { view ->
-            view.player === player && isRenderableVideoOutput(view)
+            // Keep lifecycle ownership separate from the stricter rendered-output
+            // acceptance gate. Surface creation is asynchronous; pausing the player
+            // until SurfaceHolder reports validity could prevent the first frame and
+            // leave no callback path to resume it.
+            view.player === player &&
+                view.isAttachedToWindow &&
+                view.isShown &&
+                view.width > 0 &&
+                view.height > 0 &&
+                view.alpha > 0f
         }
         val isSelectedAudioStream = audioStreamUrl == url
         player.playWhenReady = shouldKeepLiveStreamPlaying(
