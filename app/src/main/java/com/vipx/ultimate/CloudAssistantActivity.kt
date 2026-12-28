@@ -32,6 +32,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.io.ByteArrayOutputStream
 
 
 @Composable
@@ -40,7 +41,23 @@ private fun LocalAiModelCard(context: Context, onStatus: (String) -> Unit) {
     var downloaded by remember { mutableStateOf(LocalLlmRuntime.isModelDownloaded(context)) }
     var ready by remember { mutableStateOf(LocalLlmRuntime.isReady()) }
     var downloading by remember { mutableStateOf(false) }
+    var initializing by remember { mutableStateOf(false) }
     var progress by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        if (downloaded && !ready) {
+            initializing = true
+            onStatus("النموذج محفوظ على الهاتف؛ جارٍ تهيئته تلقائياً دون تنزيل جديد...")
+            try {
+                LocalLlmRuntime.initialize(context)
+                ready = true
+                onStatus("الذكاء المحلي جاهز • تم تحميل النموذج المحفوظ بنجاح")
+            } catch (error: Exception) {
+                onStatus("النموذج محفوظ لكن تعذر تشغيله: " + (error.message ?: "خطأ"))
+            } finally {
+                initializing = false
+            }
+        }
+    }
     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF173A3D)), shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Text("الذكاء المحلي الاحتياطي", color = CloudAccent, fontWeight = FontWeight.Bold)
@@ -53,13 +70,14 @@ private fun LocalAiModelCard(context: Context, onStatus: (String) -> Unit) {
                 when {
                     ready -> "جاهز • يعمل محلياً على الهاتف"
                     downloading -> "تنزيل النموذج: $progress%"
+                    initializing -> "جارٍ تهيئة النموذج المحفوظ واختبار عمله..."
                     downloaded -> "النموذج موجود • يحتاج إلى التهيئة"
                     else -> "لم يتم تنزيل النموذج بعد"
                 },
                 color = if (ready) CloudAccent else CloudMuted, fontSize = 11.sp
             )
             Button(
-                enabled = !downloading && !ready,
+                enabled = !downloading && !initializing && !ready,
                 modifier = Modifier.fillMaxWidth(),
                 onClick = {
                     scope.launch {
@@ -119,7 +137,7 @@ private data class AgentReport(val name: String, val result: String)
 @Composable
 private fun CloudAssistantScreen(context: Context, onBack: () -> Unit) {
     var endpoint by remember { mutableStateOf("") }
-    var accessToken by remember { mutableStateOf(SecureTokenStore.load(context)) }
+    var accessToken by remember { mutableStateOf("") }
     var prompt by remember { mutableStateOf("") }
     var actionText by remember { mutableStateOf("") }
     var task by remember { mutableStateOf("") }
@@ -136,12 +154,26 @@ private fun CloudAssistantScreen(context: Context, onBack: () -> Unit) {
     var status by remember { mutableStateOf("أدخل رابط الخادم السحابي ورمز الوصول") }
     val messages = remember { mutableStateListOf<ChatMessage>() }
     val scope = rememberCoroutineScope()
+
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             try {
                 val content = withContext(Dispatchers.IO) {
-                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: throw IllegalStateException("تعذر فتح الملف")
-                    if (bytes.size > 1_000_000) throw IllegalStateException("الملف أكبر من حد القراءة 1 ميغابايت")
+                    val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+                        val output = ByteArrayOutputStream()
+                        val buffer = ByteArray(8 * 1024)
+                        var total = 0
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            if (total > 1_000_000) {
+                                throw IllegalStateException("الملف أكبر من حد القراءة 1 ميغابايت")
+                            }
+                            output.write(buffer, 0, count)
+                        }
+                        output.toByteArray()
+                    } ?: throw IllegalStateException("تعذر فتح الملف")
                     String(bytes, Charsets.UTF_8)
                 }
                 attachedFileName = uri.lastPathSegment?.substringAfterLast("/") ?: "ملف مرفق"
@@ -155,14 +187,15 @@ private fun CloudAssistantScreen(context: Context, onBack: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "رجوع", tint = CloudAccent) }
                 Column(Modifier.weight(1f)) {
-                    Text("VIP X • الذكاء السحابي", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text("مساعد متصل بخادمك الخاص", color = CloudMuted, fontSize = 11.sp)
+                    Text("VIP X • إعدادات الذكاء", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("الذكاء المحلي يعمل دون خادم؛ السحابة اختيارية", color = CloudMuted, fontSize = 11.sp)
                 }
             }
+            LocalAiModelCard(context) { status = it }
             Card(colors = CardDefaults.cardColors(containerColor = CloudPanel), shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(endpoint, { endpoint = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("رابط خادم اختياري") }, placeholder = { Text("https://your-server.example") })
-                    OutlinedTextField(accessToken, { accessToken = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("رمز الوصول") }, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
+                    OutlinedTextField(value = accessToken, onValueChange = { accessToken = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("رمز الوصول") }, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
                     Text("هذه خدمة خارجية اختيارية وقد تكون محدودة الحصة أو مدفوعة. لا تستخدمها قبل التحقق من شروط المزود والاستضافة. المختبر المحلي لا يحتاج إلى خادم أو رمز.", color = CloudMuted, fontSize = 10.sp)
                     Text(status, color = CloudAccent, fontSize = 11.sp)
                 }

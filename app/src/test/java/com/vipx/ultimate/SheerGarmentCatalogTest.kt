@@ -27,9 +27,11 @@ class SheerGarmentCatalogTest {
 
     @Test fun adultCollectionIsSeparateAndUsesIntegratedPatternLining() {
         assertEquals(3, SheerGarmentCatalog.adultPresets.size)
-        assertTrue(SheerGarmentCatalog.adultPresets.all {
-            it.id.startsWith("adult_") && SheerGarmentCatalog.validateForPreview(it)
-        })
+        assertTrue(SheerGarmentCatalog.adultPresets.all { it.id.startsWith("adult_") })
+        assertTrue(SheerGarmentCatalog.adultPresets.filter { it.lining != LiningCoverage.CONTOURED_OPAQUE_INSERTS }
+            .all { SheerGarmentCatalog.validateForPreview(it) })
+        assertTrue(SheerGarmentCatalog.adultPresets.filter { it.lining == LiningCoverage.CONTOURED_OPAQUE_INSERTS }
+            .none { SheerGarmentCatalog.validateForPreview(it) })
         assertEquals(3, SheerGarmentCatalog.adultPresets.map { it.id }.distinct().size)
         assertTrue(SheerGarmentCatalog.adultPresets.any { it.id == "adult_swim_sport" && it.lining == LiningCoverage.CONTOURED_OPAQUE_INSERTS })
         assertTrue(SheerGarmentCatalog.adultPresets.any { it.id == "adult_evening_lace" && it.lining == LiningCoverage.CONTOURED_OPAQUE_INSERTS })
@@ -38,7 +40,8 @@ class SheerGarmentCatalogTest {
 
     @Test fun age21CollectionExtendsAdultCollectionWithDistinctFullyLinedDesigns() {
         assertTrue(SheerGarmentCatalog.age21Presets.size > SheerGarmentCatalog.adultPresets.size)
-        assertTrue(SheerGarmentCatalog.age21Presets.all { SheerGarmentCatalog.validateForPreview(it) })
+        assertTrue(SheerGarmentCatalog.age21Presets.filter { it.lining != LiningCoverage.CONTOURED_OPAQUE_INSERTS }
+            .all { SheerGarmentCatalog.validateForPreview(it) })
         assertTrue(SheerGarmentCatalog.age21Presets.any { it.id == "21_couture_drape" })
         assertTrue(SheerGarmentCatalog.age21Presets.any { it.id == "21_evening_satin" })
     }
@@ -48,4 +51,39 @@ class SheerGarmentCatalogTest {
         assertNotNull(preset)
         assertEquals(LiningCoverage.OPAQUE_BODY_WITH_SHEER_SLEEVES, preset!!.lining)
     }
+    @Test fun fullOpaqueCoverageCreatesSeparateLiningMeshes() {
+        val outer = TriangleMesh3D(
+            listOf(Vec3(0.0, 0.0, 0.0), Vec3(1.0, 0.0, 0.0), Vec3(0.0, 1.0, 0.0)),
+            listOf(intArrayOf(0, 1, 2)),
+            "garment-cloth-front",
+            estimatedGeometry = true
+        )
+        val result = GarmentLiningGeometry.apply(listOf(outer), LiningCoverage.FULL_OPAQUE)
+        assertEquals(2, result.size)
+        assertEquals("lining-garment-cloth-front", result.first().sourceBone)
+        assertEquals("garment-cloth-front", result.last().sourceBone)
+    }
+
+    @Test fun sheerSleeveCoverageLeavesArmMeshesWithoutOpaqueLining() {
+        val torso = TriangleMesh3D(
+            listOf(Vec3(0.0, 0.0, 0.0), Vec3(1.0, 0.0, 0.0), Vec3(0.0, 1.0, 0.0)),
+            listOf(intArrayOf(0, 1, 2)),
+            "garment-cloth-front",
+            estimatedGeometry = true
+        )
+        val sleeve = torso.copy(sourceBone = "garment-cloth-leftUpperArm")
+        val result = GarmentLiningGeometry.apply(
+            listOf(torso, sleeve),
+            LiningCoverage.OPAQUE_BODY_WITH_SHEER_SLEEVES
+        )
+        assertTrue(result.any { it.sourceBone == "lining-garment-cloth-front" })
+        assertFalse(result.any { it.sourceBone == "lining-garment-cloth-leftUpperArm" })
+        assertTrue(result.any { it.sourceBone == "garment-cloth-leftUpperArm" })
+    }
+
+    @Test fun contouredInsertCoverageIsNotClaimedAsImplemented() {
+        assertFalse(GarmentLiningGeometry.isImplemented(LiningCoverage.CONTOURED_OPAQUE_INSERTS))
+        assertTrue(GarmentLiningGeometry.apply(emptyList(), LiningCoverage.CONTOURED_OPAQUE_INSERTS).isEmpty())
+    }
+
 }
