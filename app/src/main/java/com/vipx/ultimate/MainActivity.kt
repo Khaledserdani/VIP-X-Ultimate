@@ -287,6 +287,15 @@ private fun VipBuilderScreen(){
             }
 
 
+            // One launcher and one APK: these are compact shortcuts into the same VIP X workspace.
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                item { Button(onClick = { context.startActivity(Intent(context, LiveGridActivity::class.java)) }) { Text("البث المباشر") } }
+                item { Button(onClick = { context.startActivity(Intent(context, MediaLibraryActivity::class.java)) }) { Text("المكتبة") } }
+                item { Button(onClick = { context.startActivity(Intent(context, CloudAssistantActivity::class.java)) }) { Text("المساعد") } }
+                item { Button(onClick = { context.startActivity(Intent(context, BodyAnalysisActivity::class.java)) }) { Text("تحليل الجسم") } }
+                item { Button(onClick = { context.startActivity(Intent(context, CryptoLabActivity::class.java)) }) { Text("مختبر الملفات") } }
+            }
+
             Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Text("مستويات معرض الأزياء", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
