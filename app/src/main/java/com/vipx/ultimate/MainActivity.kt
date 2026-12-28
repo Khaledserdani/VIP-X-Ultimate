@@ -145,6 +145,8 @@ private fun VipBuilderScreen(){
     var aiAdvice by remember { mutableStateOf("") }
     var bodyTeamLiveReport by remember { mutableStateOf("في انتظار أول إطار جسم لتحليل الملاءمة والحركة فعلياً") }
     var llmAnalysisStartedForGarment by remember { mutableStateOf(false) }
+    var lastAutomaticAgentRunAtMs by remember { mutableLongStateOf(0L) }
+    var automaticAgentRunInProgress by remember { mutableStateOf(false) }
     var modelDownloadRequested by remember { mutableStateOf(false) }
     var modelDownloadProgress by remember { mutableIntStateOf(0) }
     var modelExportRequested by remember { mutableStateOf(false) }
@@ -238,18 +240,34 @@ private fun VipBuilderScreen(){
 
     val onLiveBodyAnalysis: (String) -> Unit = { liveReport ->
         bodyTeamLiveReport = liveReport
-        if (LocalLlmRuntime.isReady() && !llmAnalysisStartedForGarment) {
+        // Four deterministic pose specialists already evaluate each reliable frame.
+        // The local LLM coordinator enriches them automatically on a bounded cadence;
+        // it never waits for a user to type or assign a task.
+        val now = System.currentTimeMillis()
+        val hasReliableReport = liveReport.isNotBlank() &&
+            !liveReport.contains("لا توجد بيانات", ignoreCase = true)
+        if (hasReliableReport && LocalLlmRuntime.isReady() &&
+            !automaticAgentRunInProgress && now - lastAutomaticAgentRunAtMs >= 30_000L) {
+            lastAutomaticAgentRunAtMs = now
+            automaticAgentRunInProgress = true
             llmAnalysisStartedForGarment = true
             scope.launch {
-                val augmented = runCatching {
-                    LocalLlmRuntime.analyzeGarmentTeam(
+                try {
+                    val augmented = LocalLlmRuntime.analyzeGarmentTeam(
                         selectedGarmentName,
                         selectedGarmentColorHex,
                         selectedGarmentStyle.name,
                         liveReport
                     ).joinToString("\n\n") { (role, report) -> "$role: $report" }
-                }.getOrNull()
-                if (!augmented.isNullOrBlank()) aiAdvice = liveReport + "\n\nتحليل النموذج المحلي:\n" + augmented
+                    if (augmented.isNotBlank()) {
+                        aiAdvice = liveReport + "\n\nمراجعة الوكلاء المحليين التلقائية:\n" + augmented
+                    }
+                } catch (error: Exception) {
+                    aiAdvice = "الوكلاء المحليون مستمرون بالقواعد الحية؛ تعذر إثراء هذه الدورة بالنموذج: " +
+                        (error.message ?: "خطأ غير معروف")
+                } finally {
+                    automaticAgentRunInProgress = false
+                }
             }
         }
     }
@@ -401,7 +419,11 @@ private fun VipBuilderScreen(){
                     Text(modelStatus, color = Soft, fontSize = 11.sp)
                     Text(bodyTeamLiveReport, color = Color.White, fontSize = 11.sp)
                     if (aiAdvice.isNotBlank()) Text("مراجعة النموذج المحلي:\n$aiAdvice", color = Color.White, fontSize = 11.sp)
-                    Text("المساعدون المتخصصون: القياس والملاءمة • القماش والبطانة • الحركة والتتبع • الاختبار والجودة", color = Soft, fontSize = 11.sp)
+                    Text(
+                        if (automaticAgentRunInProgress) "الوكلاء الأربعة يعملون تلقائياً الآن • القياس والملاءمة • القماش والبطانة • الحركة والتتبع • الجودة"
+                        else "الوكلاء الأربعة يعملون تلقائياً مع كل إطار موثوق؛ إثراء النموذج المحلي كل 30 ثانية عند توفره",
+                        color = Mint, fontSize = 11.sp
+                    )
                     if (LocalLlmRuntime.isModelDownloaded(context)) {
                         Text("يمكنك تصدير نسخة موثقة من النموذج إلى مجلد Downloads أو أي موقع تختاره، ثم استيرادها في تطبيق آخر دون دمج التطبيقين.", color = Soft, fontSize = 11.sp)
                         Button(
