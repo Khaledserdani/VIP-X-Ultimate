@@ -14,6 +14,8 @@ import android.net.Uri
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
+import android.view.SurfaceView
+import android.view.TextureView
 import androidx.core.app.NotificationCompat
 import androidx.media3.common.C
 import androidx.media3.common.AudioAttributes as Media3AudioAttributes
@@ -39,6 +41,28 @@ internal fun shouldKeepLiveStreamPlaying(
     isSelectedAudioStream: Boolean,
     hasAudioFocus: Boolean
 ): Boolean = hasVisiblePlayerView || (isSelectedAudioStream && hasAudioFocus)
+ 
+/**
+ * A PlayerView being registered is not enough to prove video can be rendered.
+ * Require the complete view hierarchy and the actual Media3 output surface to
+ * be visible, attached, laid out, and backed by a live Android surface/texture.
+ */
+private fun isRenderableVideoOutput(view: PlayerView): Boolean {
+    if (!view.isAttachedToWindow || !view.isShown ||
+        view.width <= 0 || view.height <= 0 || view.alpha <= 0f
+    ) return false
+
+    val output = view.videoSurfaceView ?: return false
+    if (!output.isAttachedToWindow || !output.isShown ||
+        output.width <= 0 || output.height <= 0 || output.alpha <= 0f
+    ) return false
+
+    return when (output) {
+        is SurfaceView -> output.holder.surface.isValid
+        is TextureView -> output.isAvailable
+        else -> false
+    }
+}
 
 @OptIn(UnstableApi::class)
 class MultiStreamPlaybackService : MediaSessionService() {
@@ -271,12 +295,7 @@ class MultiStreamPlaybackService : MediaSessionService() {
         // Count output as visible only while the actual surface host is attached,
         // laid out, visible, and still bound to this exact service-owned player.
         return gridVisible && gridPlayerViews[url].orEmpty().any { view ->
-            view.player === player &&
-                view.isAttachedToWindow &&
-                view.width > 0 &&
-                view.height > 0 &&
-                view.visibility == android.view.View.VISIBLE &&
-                view.alpha > 0f
+            view.player === player && isRenderableVideoOutput(view)
         }
     }
 
@@ -418,12 +437,7 @@ class MultiStreamPlaybackService : MediaSessionService() {
         // remain registered while they own presentation. This avoids hidden muted
         // previews consuming decoder, network, and battery resources in the background.
         val hasVisiblePlayerView = attachedPlayerViews[url].orEmpty().any { view ->
-            view.player === player &&
-                view.isAttachedToWindow &&
-                view.width > 0 &&
-                view.height > 0 &&
-                view.visibility == android.view.View.VISIBLE &&
-                view.alpha > 0f
+            view.player === player && isRenderableVideoOutput(view)
         }
         val isSelectedAudioStream = audioStreamUrl == url
         player.playWhenReady = shouldKeepLiveStreamPlaying(
