@@ -192,3 +192,61 @@ feasibility spike, outside the production app:
 Until those gates pass, Mobile-VTON remains a research candidate and must not
 be registered as an available `GarmentInferenceEngine`. The current empty
 backend list is the correct and honest runtime state.
+
+
+## Runtime wiring audit — 2026-12-29
+
+A source-level audit of the current integration branch confirms that the shared
+engine contract is still a foundation, not an active application feature:
+
+- `MainActivity` does not call `SharedGarmentInference.install`,
+  `availableBackends`, or `infer`. The manifest has no custom
+  `android:name` application composition root. The process registry therefore
+  remains unconfigured by the current app startup path.
+- `GarmentInferenceEngine` has no concrete implementation in the audited
+  source. Its backend enum currently lists IDM-VTON, Stable Diffusion XL and
+  Existing 3D; it does not yet include FASHN VTON.
+- `LiveCameraPanel` sends frames through `LiveFrameProcessor`,
+  `MediaPipeWorldRigAdapter`, `Vipx3DSceneBuilder` and
+  `Vipx3DClothRuntime`, then displays `Vipx3DPreview`. It does not invoke
+  the shared inference router. This is a tracked 3D overlay, not a generated
+  photorealistic try-on image.
+- The audited gallery/media activity, video pose analysis and screen-capture
+  service contain no references to `SharedGarmentInference` or
+  `GarmentInferenceEngine`. Their current image/video/screen paths are not
+  yet routed through a common synthesis engine.
+- The present `GarmentInferenceRequest` carries a person bitmap, garment
+  bitmap, optional pose landmarks and optional segmentation mask. That is not
+  the complete FASHN model signature. FASHN's model forward requires noisy
+  image `x`, floating `times`, clothing-agnostic person image
+  `ca_images`, garment image `garment_images`, person pose image
+  `person_poses`, garment pose image `garment_poses`, boolean conditional
+  `mask`, and integer `garment_categories`. Its preprocessing pipeline also
+  performs pose estimation, human parsing, category-specific region selection,
+  resize/padding and normalization. A FASHN adapter must own or explicitly
+  receive these preprocessing products; it cannot map the current request
+  fields one-to-one and claim parity.
+
+### Updated implementation order
+
+1. Keep the current UI honest: label the camera garment overlay as 3D preview,
+   not AI-generated try-on, until an actual synthesis result is rendered.
+2. Define the FASHN preprocessing boundary and typed tensor contract separately
+   from the generic engine request. Preserve the current shared request for
+   surface-level person/garment input, but make the adapter responsible for
+   producing the exact model tensors (or introduce a typed prepared-input
+   object with explicit ownership).
+3. Implement and validate the preprocessing operators and one fixed-shape
+   model forward outside the app; compare against upstream PyTorch golden
+   tensors before selecting an Android runtime.
+4. Only after an executable Android backend exists, add the FASHN enum value,
+   concrete engine, application composition-root installation and still-image
+   gallery route. Then expand to camera snapshots, video frames and consented
+   screen frames under bounded latest-frame/cancellation rules.
+5. Do not add a placeholder engine, register an unavailable model, or change
+   the existing Media3 playback path to make the integration appear complete.
+
+This audit is based on repository source inspection and upstream FASHN source
+inspection. It is not a runtime inference test, Android device test, export,
+or performance measurement. The CI green runs validate the current app build
+and tests only; they do not validate FASHN execution.
