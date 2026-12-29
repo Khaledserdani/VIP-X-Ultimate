@@ -56,6 +56,7 @@ internal fun LiveCameraPanel(
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
     var running by remember { mutableStateOf(false) }
+    var useFrontCamera by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("الكاميرا متوقفة. شغّلها عند رغبتك.") }
     var detected by remember { mutableStateOf(false) }
     var meshVertices by remember { mutableStateOf<FloatArray?>(null) }
@@ -91,6 +92,10 @@ internal fun LiveCameraPanel(
         ) {
             Text("الكاميرا المباشرة • تحليل محلي", color = Color(0xFF43E0C6))
             Text("يبدأ التحليل بعد اعتماد التصميم ومنح إذن الكاميرا. لا نحفظ الإطارات ولا نرفعها.", color = Color(0xFFA8B9CA))
+            Button(
+                onClick = { useFrontCamera = !useFrontCamera },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (useFrontCamera) "استخدام الكاميرا الخلفية" else "استخدام الكاميرا الأمامية") }
             if (running) {
                 Button(
                     onClick = {
@@ -113,6 +118,7 @@ internal fun LiveCameraPanel(
                     modifier = Modifier.matchParentSize(),
                     garmentColorHex = garmentColorHex,
                     garmentStyle = garmentStyle,
+                    useFrontCamera = useFrontCamera,
                     onStatus = { status = it },
                     onDetection = { detected = it },
                     onBodyAnalysis = onBodyAnalysis,
@@ -147,6 +153,7 @@ private fun CameraXLivePreview(
     modifier: Modifier = Modifier,
     garmentColorHex: String,
     garmentStyle: SheerGarmentStyle,
+    useFrontCamera: Boolean,
     onStatus: (String) -> Unit,
     onDetection: (Boolean) -> Unit,
     onBodyAnalysis: (String) -> Unit,
@@ -197,7 +204,7 @@ private fun CameraXLivePreview(
         )
     }
 
-    DisposableEffect(activity) {
+    DisposableEffect(activity, useFrontCamera) {
         var provider: ProcessCameraProvider? = null
         var disposed = false
         onStatus("جارٍ تشغيل الكاميرا...")
@@ -233,11 +240,11 @@ private fun CameraXLivePreview(
                 cameraProvider.unbindAll()
                 cameraProvider.bindToLifecycle(
                     activity,
-                    CameraSelector.DEFAULT_BACK_CAMERA,
+                    if (useFrontCamera) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA,
                     preview,
                     analysis
                 )
-                onStatus("الكاميرا تعمل • وجّهها نحو الجسم")
+                onStatus(if (useFrontCamera) "الكاميرا الأمامية تعمل • وجّهها نحو الجسم" else "الكاميرا الخلفية تعمل • وجّهها نحو الجسم")
             } catch (error: Throwable) {
                 onStatus("تعذر تشغيل الكاميرا: ${error.message ?: "خطأ"}")
             }
