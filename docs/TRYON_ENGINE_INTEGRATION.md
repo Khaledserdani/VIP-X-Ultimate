@@ -138,3 +138,57 @@ ownership at process scope, never in an Activity or Composable.
 No UI surface is considered integrated merely because it displays the shared
 engine status. Completion requires an actual generated image from the on-device
 model and successful offline execution after model acquisition.
+
+## Mobile-VTON source-level feasibility audit (2026-12-29)
+
+The official `tmllab/2026_CVPR_Mobile-VTON` repository was inspected at its
+`main` branch. Its README documents a Conda/Python environment and Python
+inference entry points (`inference.py`, `inference_dc.py`); it does not provide
+an Android module, Kotlin/Java API, JNI bridge, Gradle sample, or a checked-in
+ONNX, TFLite, LiteRT or Core ML export. The repository's README states that its
+code and checkpoints are CC BY-NC-SA 4.0. This is a source-level observation,
+not a runtime test.
+
+The VITON-HD inference entry point assembles a multi-model pipeline rather than
+one self-contained network:
+
+- two CLIP tokenizers and two CLIP text encoders;
+- a DINOv2 image encoder for garment image features;
+- an SD3-style VAE encoder plus a separately defined custom VAE decoder;
+- two custom UNets (garment feature extraction and try-on denoising);
+- a FlowMatch Euler scheduler and an IP-Adapter image-conditioning path;
+- a custom Diffusers pipeline that coordinates the above components.
+
+The checked-in inference script defaults to 1024x768 inputs, batch size 8 and
+28 denoising steps (the DressCode entry point also supports a smaller 512x384
+configuration). It loads model components from an external checkpoint
+directory and relies on PyTorch, torchvision, Diffusers, Transformers,
+Accelerate and custom Python model code. The pipeline repeatedly invokes the
+garment UNet inside the denoising loop and passes intermediate feature tensors
+to the try-on UNet. Therefore exporting only the final UNet would not reproduce
+the complete inference behavior.
+
+### Engineering decision
+
+Do not attempt a blind whole-pipeline conversion or claim that ONNX/LiteRT
+support is established. The next valid experiment is a bounded export
+feasibility spike, outside the production app:
+
+1. Inventory exact checkpoint files, tensor shapes, parameter counts and
+   checkpoint/config provenance for every component.
+2. Identify custom attention processors, dynamic control flow, scheduler
+   operations and cross-model feature interfaces that an Android runtime would
+   need to reproduce.
+3. Export and validate one isolated component at a time (starting with the
+   garment image encoder or VAE encoder), comparing numerical outputs against
+   the upstream PyTorch implementation on fixed test tensors.
+4. Record unsupported operators, dynamic-shape constraints, quantization error,
+   peak memory and device delegate coverage before selecting LiteRT or ONNX
+   Runtime Mobile.
+5. Only proceed to a full backend when the complete multi-stage graph can run
+   offline on the target phone with acceptable quality, memory, thermal load
+   and latency, and when the license permits the intended distribution.
+
+Until those gates pass, Mobile-VTON remains a research candidate and must not
+be registered as an available `GarmentInferenceEngine`. The current empty
+backend list is the correct and honest runtime state.
