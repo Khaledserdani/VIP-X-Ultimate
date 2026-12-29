@@ -99,7 +99,7 @@ internal class HumanBodyTrackingEngine(
             if (point.index != old.index || old.confidence < 0.30f) {
                 point
             } else {
-                // Confidence-adaptive One-Euro-like low-pass: trust clear detections
+                // Confidence-adaptive low-pass: trust clear detections
                 // quickly, damp lower-confidence jitter more strongly.
                 val pointAlpha = (0.34f + point.confidence.coerceIn(0f, 1f) * 0.58f)
                     .coerceIn(0.42f, 0.92f) * alpha
