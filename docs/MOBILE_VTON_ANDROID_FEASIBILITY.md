@@ -46,3 +46,23 @@ Findings:
 ## Current VIP X integration status
 
 The existing `GarmentInferenceEngine` is an interface/router only. There is no verified Mobile-VTON, IDM-VTON, or SDXL implementation connected to `LiveCameraPanel`. The current CameraX + MediaPipe + 3D path remains the only implemented local try-on path in this branch. Do not report photorealistic AI try-on as implemented until an actual backend returns frames and passes device tests.
+
+
+## Additional candidate checked: FASHN VTON v1.5
+
+FASHN VTON v1.5 is a stronger licensing candidate for future VIP X evaluation than Mobile-VTON:
+- Official repository: https://github.com/fashn-AI/fashn-vton-1.5
+- The repository's LICENSE is Apache-2.0; the README states that the main model weights are approximately 2 GB and provides a Python `TryOnPipeline` API.
+- The official install path is Python/PyTorch, with ONNX Runtime GPU for DWPose. The model is stored in BF16 for supported Ampere+ GPUs and converts to FP32 on older hardware or CPU. This is not an Android-native runtime and does not prove acceptable Android RAM, latency, or thermal behavior.
+- The pipeline also downloads the FASHN human-parser weights (~244 MB) on first use. The human-parser repository says its model inherits the NVIDIA Source Code License for SegFormer. That is a separate license obligation and must be reviewed before bundling or redistribution. Do not treat the entire dependency stack as Apache-2.0 solely because the main repository is Apache-2.0.
+- This makes FASHN a candidate for a free local research/build evaluation on suitable hardware, but not yet an offline Android feature. Do not add it as an available Android backend until the full dependency licenses, model formats, runtime port, memory use, and real-device performance are validated.
+
+Official files checked:
+- https://github.com/fashn-AI/fashn-vton-1.5/blob/main/README.md
+- https://github.com/fashn-AI/fashn-vton-1.5/blob/main/LICENSE
+- https://github.com/fashn-AI/fashn-human-parser/blob/main/README.md
+
+Decision update:
+- Mobile-VTON remains blocked for redistribution/use in a product by its CC BY-NC-SA 4.0 terms unless separate permission is obtained.
+- FASHN VTON v1.5 is the preferred permissive-license research candidate, but is still Python/GPU-oriented and not Android-ready.
+- No paid APIs or cloud inference have been added. The current 3D Android path remains the only verified on-device try-on implementation.
