@@ -1,5 +1,74 @@
 const FREE_MODEL = "gemini-3.1-flash-lite";
 
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_LIMIT_MAX_REQUESTS = 10;
+const RATE_LIMIT_MAX_TRACKED_IPS = 5_000;
+
+/**
+ * Best-effort, per-isolate IP limiter.
+ * Cloudflare may run several isolates/instances, so this is not a global quota.
+ * The map is bounded and expired entries are periodically removed.
+ */
+export function createIpRateLimiter({
+  now = () => Date.now(),
+  windowMs = RATE_LIMIT_WINDOW_MS,
+  maxPerWindow = RATE_LIMIT_MAX_REQUESTS,
+  maxTracked = RATE_LIMIT_MAX_TRACKED_IPS
+} = {}) {
+  if (!Number.isFinite(windowMs) || windowMs <= 0) throw new TypeError("windowMs must be positive");
+  if (!Number.isInteger(maxPerWindow) || maxPerWindow < 1) throw new TypeError("maxPerWindow must be a positive integer");
+  if (!Number.isInteger(maxTracked) || maxTracked < 1) throw new TypeError("maxTracked must be a positive integer");
+
+  const buckets = new Map();
+  let calls = 0;
+
+  const pruneExpired = (currentTime) => {
+    for (const [ip, bucket] of buckets) {
+      if (currentTime - bucket.windowStart >= windowMs || currentTime < bucket.windowStart) {
+        buckets.delete(ip);
+      }
+    }
+  };
+
+  return (ipAddress) => {
+    const currentTime = now();
+    const ip = String(ipAddress || "unknown").slice(0, 128);
+    calls += 1;
+
+    if (calls % 256 === 0 || buckets.size >= maxTracked) {
+      pruneExpired(currentTime);
+    }
+
+    let bucket = buckets.get(ip);
+    if (bucket && (currentTime < bucket.windowStart || currentTime - bucket.windowStart >= windowMs)) {
+      buckets.delete(ip);
+      bucket = undefined;
+    }
+
+    if (!bucket) {
+      if (buckets.size >= maxTracked) {
+        return { limited: true, retryAfterSeconds: Math.max(1, Math.ceil(windowMs / 1000)), capacityLimited: true };
+      }
+      bucket = { windowStart: currentTime, count: 0 };
+      buckets.set(ip, bucket);
+    }
+
+    if (bucket.count >= maxPerWindow) {
+      const remainingMs = Math.max(0, windowMs - (currentTime - bucket.windowStart));
+      return {
+        limited: true,
+        retryAfterSeconds: Math.max(1, Math.ceil(remainingMs / 1000)),
+        capacityLimited: false
+      };
+    }
+
+    bucket.count += 1;
+    return { limited: false, remaining: maxPerWindow - bucket.count };
+  };
+}
+
+const rateLimitIp = createIpRateLimiter();
+
 export default {
   async fetch(request, env) {
     const cors = {
@@ -8,14 +77,27 @@ export default {
       "Access-Control-Allow-Headers": "Authorization, Content-Type"
     };
     if (request.method === "OPTIONS") return new Response(null, { headers: cors });
-    const json = (data, status = 200) => new Response(JSON.stringify(data), {
+    const json = (data, status = 200, extraHeaders = {}) => new Response(JSON.stringify(data), {
       status,
-      headers: { ...cors, "Content-Type": "application/json; charset=utf-8" }
+      headers: { ...cors, ...extraHeaders, "Content-Type": "application/json; charset=utf-8" }
     });
 
     if (new URL(request.url).pathname !== "/api/chat" || request.method !== "POST") {
       return json({ error: "Not found" }, 404);
     }
+
+    // Cloudflare supplies this header. Do not trust X-Forwarded-For from clients.
+    // The limit is intentionally checked before token validation to slow token guessing.
+    const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
+    const limit = rateLimitIp(clientIp);
+    if (limit.limited) {
+      return json(
+        { error: "طلبات كثيرة؛ انتظر قليلاً ثم حاول مجدداً." },
+        429,
+        { "Retry-After": String(limit.retryAfterSeconds) }
+      );
+    }
+
     if (!env.APP_ACCESS_TOKEN || !env.GEMINI_API_KEY) {
       return json({ error: "يلزم إعداد GEMINI_API_KEY وAPP_ACCESS_TOKEN في أسرار Worker." }, 503);
     }
