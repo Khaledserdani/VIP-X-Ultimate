@@ -96,14 +96,18 @@ internal class HumanBodyTrackingEngine(
         return current.mapIndexed { index, point ->
             val old = previous[index]
             // Do not blend across low-confidence points or different landmark identities.
-            if (point.index != old.index || point.confidence < 0.45f || old.confidence < 0.45f) {
+            if (point.index != old.index || old.confidence < 0.30f) {
                 point
             } else {
-                val keep = 1f - alpha
+                // Confidence-adaptive One-Euro-like low-pass: trust clear detections
+                // quickly, damp lower-confidence jitter more strongly.
+                val pointAlpha = (0.34f + point.confidence.coerceIn(0f, 1f) * 0.58f)
+                    .coerceIn(0.42f, 0.92f) * alpha
+                val keep = 1f - pointAlpha
                 point.copy(
-                    x = point.x * alpha + old.x * keep,
-                    y = point.y * alpha + old.y * keep,
-                    z = point.z * alpha + old.z * keep
+                    x = point.x * pointAlpha + old.x * keep,
+                    y = point.y * pointAlpha + old.y * keep,
+                    z = point.z * pointAlpha + old.z * keep
                 )
             }
         }
