@@ -150,3 +150,16 @@ This confirms a significant peak-memory risk: CFG doubles the model's batch dime
 The first export spike must be the isolated `TryOnModel.forward` at fixed 864×576, batch 1, with precomputed input tensors and a controlled mask/category/timestep. It must not attempt to export the whole Python pipeline at once. After single-forward parity is established, test the full sampler and then add DWPose, parser and image preprocessing as separate Android components.
 
 No such export or parity run has been performed yet. This section records the reference contract only; it does not claim an Android implementation or successful inference.
+
+## FASHN MMDiT sequence-length and attention feasibility check
+
+Using the checked-in model defaults, the 864×576 image is patchified with 12×12 patches:
+- person/noisy-image stream: (864/12) × (576/12) = 72 × 48 = 3,456 tokens;
+- garment stream: likewise 3,456 tokens;
+- after the two streams are concatenated for the 16 single-stream blocks: 6,912 tokens.
+
+The 8 double-stream blocks perform image and garment attention in their two streams while using the joint positional embedding layout. The 16 single-stream blocks operate after concatenation, so their attention sequence is 6,912 tokens per sample. The CFG helper doubles the sample batch during the normal conditional/unconditional forward. These dimensions make attention implementation and intermediate activation memory the primary Android export risks, not just the raw checkpoint file size.
+
+This token arithmetic is derived from the model's fixed default input and patch dimensions; it is not a measured RAM figure. A mobile runtime might use fused/memory-efficient attention rather than materializing the full attention matrix, but that capability and numerical parity must be verified on the target Android delegate. If unsupported, a naïve attention lowering could be prohibitively memory-heavy.
+
+The parser license was also checked against the parser repository's own README and LICENSE: it explicitly says the underlying fine-tuned SegFormer inherits NVIDIA's SegFormer Source Code License. This is a separate licensing condition from the main FASHN repository's Apache-2.0 license and must be cleared before bundling parser weights in a distributed APK.
