@@ -15,6 +15,12 @@ internal class GarmentInferenceRegistry : AutoCloseable {
         synchronized(lock) {
             check(!closed) { "Shared garment inference registry is closed" }
             check(router == null) { "Shared garment inference is already installed" }
+            require(engines.isNotEmpty()) {
+                "At least one real inference engine must be installed"
+            }
+            require(engines.map { it.backend }.distinct().size == engines.size) {
+                "Only one engine may be registered for each backend"
+            }
             router = GarmentInferenceRouter(engines.toList())
         }
     }
