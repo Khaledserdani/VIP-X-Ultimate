@@ -73,3 +73,52 @@ Do not proceed to a full Android integration unless all are true:
 5. The full local pipeline passes memory, cold/warm latency, sustained thermal, cancellation, and airplane-mode tests on the actual target Android device.
 
 Until then, FASHN remains a research candidate only. Do not register it in `GarmentInferenceRegistry`, do not expose it as an available backend, and do not claim photorealistic AI try-on is implemented.
+
+
+## Additional upstream pipeline and dependency audit — 2026-12-29
+
+The upstream `TryOnPipeline` constructor and sampler were checked against
+the source, not inferred from the model card:
+
+- Initialization loads three independent model families: the MMDiT checkpoint
+  (`model.safetensors`), DWPose's `yolox_l.onnx` and
+  `dw-ll_ucoco_384.onnx`, and `FashnHumanParser`. The parser package
+  downloads its own weights on first use; its repository README reports
+  approximately 244 MB.
+- The Python package declares `onnxruntime-gpu`, PyTorch, torchvision,
+  OpenCV, Pillow, NumPy, einops and the parser package. This is not an Android
+  dependency recipe; the current VIP X Gradle file does not provide equivalent
+  mobile implementations for these pipeline stages.
+- Upstream defaults to FP32. It selects BF16 only when running on CUDA and
+  `torch.cuda.is_bf16_supported()` returns true. There is no upstream Android
+  precision-selection path to reuse.
+- The sampler initializes `x` with seeded Gaussian noise of shape
+  `[batch, 3, 864, 576]`, creates a rectified-flow schedule, and performs
+  30 Euler updates by default. Each step invokes classifier-free guidance;
+  that helper duplicates the batch, runs conditional and unconditional
+  samples together, and combines them using guidance scale 1.5. The default
+  skips CFG for the final step. Thus the effective model call has batch 2
+  even for one output image during CFG-enabled steps. A lower-memory sequential
+  conditional/unconditional implementation is a possible experiment only
+  after output parity is measured.
+- The parser repository's own LICENSE states that its underlying fine-tuned
+  SegFormer inherits the NVIDIA Source Code License. The FASHN VTON package
+  itself declares Apache-2.0, but that does not relicense the parser model,
+  DWPose weights, or any other bundled/downloaded checkpoint. Redistribution
+  and commercial-use permission for each artifact must be reviewed separately.
+
+## Current VIP X integration gate
+
+The inspected Android app has a launcher `MainActivity`, but the manifest
+does not declare a custom `Application` class, and `MainActivity.onCreate`
+does not install `SharedGarmentInference`. The source tree still has no
+concrete FASHN `GarmentInferenceEngine`. Consequently, adding a backend enum
+or a UI selector now would expose a backend that cannot execute.
+
+The next implementation milestone is not UI work. It is a reproducible,
+host-side preprocessing + reference-forward harness that records golden
+intermediate tensors from the official Python pipeline, exact tensor dtypes,
+category IDs, output tensors, and runtime/library versions. Only after that
+baseline exists should a fixed-shape export be attempted. Android integration
+remains blocked until export parity, sampler parity, mobile operator support,
+per-artifact licensing and target-device memory/thermal tests pass.
