@@ -172,12 +172,12 @@ private fun CameraXLivePreview(
         scaleType = PreviewView.ScaleType.FILL_CENTER
         implementationMode = PreviewView.ImplementationMode.COMPATIBLE
     } }
-    val cameraExecutor = remember { Executors.newSingleThreadExecutor() }
+    val cameraExecutor = remember(activity, useFrontCamera) { Executors.newSingleThreadExecutor() }
     val latestGarmentStyle by rememberUpdatedState(garmentStyle)
     val latestBodyAnalysisCallback by rememberUpdatedState(onBodyAnalysis)
-    val clothRuntime = remember { Vipx3DClothRuntime() }
-    val motionTracker = remember { PoseMotionEventTracker() }
-    val processor = remember {
+    val clothRuntime = remember(activity, useFrontCamera) { Vipx3DClothRuntime() }
+    val motionTracker = remember(activity, useFrontCamera) { PoseMotionEventTracker() }
+    val processor = remember(activity, useFrontCamera) {
         LiveFrameProcessor(
             context = context,
             onFrame = { frame ->
