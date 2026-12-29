@@ -124,3 +124,29 @@ If a permitted, redistributable checkpoint and a suitable test environment becom
 6. Profile peak RAM with CFG enabled/disabled, latency, sustained thermal behavior and output quality on the actual target Android phone.
 
 This remains a source-only assessment. No FASHN weights were downloaded or executed, no export was produced, and no Android-device result exists. Do not register FASHN as an available app backend yet.
+
+## FASHN pipeline execution contract and Android port boundary
+
+A further source audit of `TryOnPipeline.__call__`, `_sample`, and `TryOnModel.forward_for_cfg` makes the end-to-end contract explicit.
+
+### Required inputs and preprocessing
+The synthesis model does not accept only two raw RGB images. The official pipeline first:
+1. Resizes person and garment images for pose detection.
+2. Runs DWPose on the person and (for model-worn garment photos) on the garment; flat-lay garments use dummy garment keypoints.
+3. Runs the human parser on both images.
+4. Derives category-specific body coverage and semantic label sets for tops, bottoms, or one-pieces.
+5. Creates a clothing-agnostic person image and a processed garment image.
+6. Draws grayscale person/garment pose maps, then resizes and pads all four image tensors to the model's 864×576 working shape.
+7. Normalizes tensors to [-1, 1] and supplies category IDs.
+
+The core model's conditional input is therefore the noisy output image, clothing-agnostic person image, person pose map, garment image, garment pose map, and garment category. An Android implementation that omits or approximates these stages is not equivalent to the reference pipeline.
+
+### Sampling and memory implication
+The official sampler initializes a full-resolution RGB noise tensor and performs 30 rectified-flow Euler updates by default. Each update calls `forward_for_cfg`. That helper concatenates the conditional and unconditional copies of every tensor along the batch dimension, constructs the conditional-drop mask, executes one doubled-batch model forward, then splits the output into conditional and unconditional predictions. The sampler combines these predictions using guidance and updates the image latent/state.
+
+This confirms a significant peak-memory risk: CFG doubles the model's batch dimension during each main forward pass. Any mobile optimization (e.g. sequential conditional/unconditional passes, reduced resolution, fewer steps, or attention changes) changes runtime/memory behavior and must be validated for output parity and visual quality rather than assumed equivalent.
+
+### Port boundary and recommendation
+The first export spike must be the isolated `TryOnModel.forward` at fixed 864×576, batch 1, with precomputed input tensors and a controlled mask/category/timestep. It must not attempt to export the whole Python pipeline at once. After single-forward parity is established, test the full sampler and then add DWPose, parser and image preprocessing as separate Android components.
+
+No such export or parity run has been performed yet. This section records the reference contract only; it does not claim an Android implementation or successful inference.
