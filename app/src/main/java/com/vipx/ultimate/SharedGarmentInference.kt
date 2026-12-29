@@ -19,15 +19,15 @@ internal object SharedGarmentInference {
 
     /**
      * Installs the process-wide engine set from the application composition
-     * root. Replacing the set closes the previous router exactly once.
+     * root exactly once. Re-installation is rejected to avoid closing a router
+     * while another screen is using it.
      *
-     * An empty list is a valid "not configured yet" state, not a fake backend.
+     * An empty list is a valid "no backend configured" state, not fake success.
      */
     fun install(engines: List<GarmentInferenceEngine>) {
         synchronized(lock) {
-            val previous = router
+            check(router == null) { "Shared garment inference is already installed" }
             router = GarmentInferenceRouter(engines.toList())
-            previous?.close()
         }
     }
 
