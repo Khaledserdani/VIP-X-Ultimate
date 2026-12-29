@@ -1,0 +1,48 @@
+# Mobile-VTON Android feasibility decision (2026-12-29)
+
+## Decision
+
+Do **not** integrate Mobile-VTON into the VIP X Android runtime yet. Keep it as a research candidate and do not expose it as an available backend in the app. The official repository is real and public, but its published implementation is not an Android application or a ready-to-call Android inference library.
+
+This decision does not block the existing CameraX + MediaPipe + 3D try-on path. It also does not alter Media3, HLS/DASH, audio, channel playback, or the Cloud Worker.
+
+## What was verified
+
+Sources inspected:
+- Official code: https://github.com/tmllab/2026_CVPR_Mobile-VTON
+- Official README: https://github.com/tmllab/2026_CVPR_Mobile-VTON/blob/main/README.md
+- Official inference entry point: https://github.com/tmllab/2026_CVPR_Mobile-VTON/blob/main/inference.py
+- Official inference commands: https://github.com/tmllab/2026_CVPR_Mobile-VTON/blob/main/inference.sh
+- Project page: https://zhenchenwan.github.io/Mobile-VTON/
+- CVPR 2026 supplementary material: https://openaccess.thecvf.com/content/CVPR2026/supplemental/Wan_Mobile-VTON_High-Fidelity_On-Device_CVPR_2026_supplemental.pdf
+
+Findings:
+1. The official README instructs users to create a Conda environment and run Python inference scripts. The inference code imports PyTorch, torchvision, Accelerate, Diffusers, Transformers, custom model modules, and a checkpoint directory.
+2. The reference inference script runs a 1024x768 generation pipeline with 28 diffusion steps. The provided shell examples use Accelerate with four processes and batch sizes of 16. These are research/evaluation commands, not an Android runtime contract.
+3. The official repository does not provide a Kotlin/Java Android sample, Android Gradle module, JNI bridge, ONNX export, TFLite/LiteRT model package, or documented Android API in the inspected README and inference files.
+4. The official README links to a Hugging Face checkpoint. A public checkpoint mirror page reports approximately 3.76 GB; this is a download/storage consideration, not proof that the complete model is Android-deployable or that the mirror is the canonical release.
+5. The project page describes a 415M-parameter model and offline mobile execution. The CVPR supplementary material reports a full 1024x768 inference time of approximately 80 seconds on a Xiaomi 17 Pro Max with Snapdragon 8 Gen 5 / Hexagon NPU, using INT8. This is a paper-reported result on that specific high-end device, not a measured result on VIP X target phones.
+6. The official README states that both code and checkpoints are under CC BY-NC-SA 4.0. This is non-commercial and share-alike. Do not bundle or redistribute these assets in VIP X or use them commercially unless separate permission or a compatible license is obtained.
+7. The README refers to an `environment.yaml`, but fetching that path from the current official repository returned 404. Reproduction dependencies therefore need to be reconciled with the actual source tree before attempting a reproducible build.
+
+## Free/offline policy for VIP X
+
+- No paid inference API, Replicate endpoint, subscription, or automatic cloud fallback.
+- Network access may be used once to download model files only when the user explicitly chooses to do so; inference must then be demonstrably local/offline.
+- Model weights must be stored outside the APK where practical, with checksum verification, version metadata, storage-space checks, and an explicit delete-model control.
+- The UI must distinguish: model not downloaded, license/permission unavailable, unsupported device, loading, running locally, out of memory, and inference failure.
+- Do not claim offline support until the same person/garment test succeeds in airplane mode after initial model download.
+
+## Conditions required before reconsidering integration
+
+1. Resolve the licensing/permission issue for the intended distribution and use.
+2. Obtain a documented Android-compatible model export or implement and validate a genuine Android runtime port. A Python script or ONNX Runtime dependency alone is not an export.
+3. Verify all required submodels, tokenizers, encoders, VAE components, scheduler, preprocessing, and postprocessing are included and compatible.
+4. Measure cold start, warm inference latency, peak RAM, NPU/GPU/CPU utilization, thermal throttling, battery use, and output quality on representative Android devices.
+5. Demonstrate repeated local inference in airplane mode, with no network requests after model download.
+6. Add bounded inference scheduling and cancellation so camera capture cannot create an unbounded queue. Do not run a full diffusion model on every camera frame unless measured performance proves it safe.
+7. Keep the current 3D overlay as the immediate fallback and preserve the media playback subsystem unchanged.
+
+## Current VIP X integration status
+
+The existing `GarmentInferenceEngine` is an interface/router only. There is no verified Mobile-VTON, IDM-VTON, or SDXL implementation connected to `LiveCameraPanel`. The current CameraX + MediaPipe + 3D path remains the only implemented local try-on path in this branch. Do not report photorealistic AI try-on as implemented until an actual backend returns frames and passes device tests.
