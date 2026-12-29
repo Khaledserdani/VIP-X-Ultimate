@@ -112,6 +112,16 @@ availability. Until a real on-device adapter is implemented and registered,
 explicit not-initialized/unavailable error. This prevents UI surfaces from
 mistaking the 3D preview for AI-generated try-on.
 
+The process registry rejects empty installations and duplicate registrations
+for the same backend. This is intentional: an empty list must not mark the
+application as configured, and ambiguous backend selection must not depend on
+registration order. The repository currently has no custom Android
+`Application` class or application-level composition root. Do not add an
+empty-install bootstrap merely to make the singleton appear initialized.
+Introduce the application root when a real, validated Android engine can be
+constructed there; install that engine set exactly once and keep shutdown
+ownership at process scope, never in an Activity or Composable.
+
 ## Shared integration sequence
 
 1. Implement and validate one Android-compatible on-device backend adapter.
