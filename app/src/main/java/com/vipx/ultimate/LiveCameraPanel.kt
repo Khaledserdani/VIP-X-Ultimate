@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.weight
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -26,6 +28,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -56,6 +59,7 @@ internal fun LiveCameraPanel(
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
     var running by remember { mutableStateOf(false) }
+    var useFrontCamera by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("الكاميرا متوقفة. شغّلها عند رغبتك.") }
     var detected by remember { mutableStateOf(false) }
     var meshVertices by remember { mutableStateOf<FloatArray?>(null) }
@@ -91,6 +95,14 @@ internal fun LiveCameraPanel(
         ) {
             Text("الكاميرا المباشرة • تحليل محلي", color = Color(0xFF43E0C6))
             Text("يبدأ التحليل بعد اعتماد التصميم ومنح إذن الكاميرا. لا نحفظ الإطارات ولا نرفعها.", color = Color(0xFFA8B9CA))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = { useFrontCamera = false }, enabled = useFrontCamera, modifier = Modifier.weight(1f)) {
+                    Text("الكاميرا الخلفية")
+                }
+                Button(onClick = { useFrontCamera = true }, enabled = !useFrontCamera, modifier = Modifier.weight(1f)) {
+                    Text("الكاميرا الأمامية")
+                }
+            }
             if (running) {
                 Button(
                     onClick = {
@@ -108,8 +120,10 @@ internal fun LiveCameraPanel(
             }
             if (running && activity != null) {
                 Box(Modifier.fillMaxWidth().height(300.dp)) {
+                    key(useFrontCamera) {
                     CameraXLivePreview(
                     activity = activity,
+                    lensFacing = if (useFrontCamera) CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK,
                     modifier = Modifier.matchParentSize(),
                     garmentColorHex = garmentColorHex,
                     garmentStyle = garmentStyle,
@@ -124,6 +138,7 @@ internal fun LiveCameraPanel(
                         occluderTriangles = occluders
                     }
                     )
+                    }
                     if (garmentEnabled && meshVertices != null && meshTriangles != null) {
                         Vipx3DPreview(
                             meshVertices, meshTriangles, garmentColorHex, garmentStyle,
@@ -144,6 +159,7 @@ internal fun LiveCameraPanel(
 @Composable
 private fun CameraXLivePreview(
     activity: ComponentActivity,
+    lensFacing: Int,
     modifier: Modifier = Modifier,
     garmentColorHex: String,
     garmentStyle: SheerGarmentStyle,
@@ -233,7 +249,7 @@ private fun CameraXLivePreview(
                 cameraProvider.unbindAll()
                 cameraProvider.bindToLifecycle(
                     activity,
-                    CameraSelector.DEFAULT_BACK_CAMERA,
+                    CameraSelector.Builder().requireLensFacing(lensFacing).build(),
                     preview,
                     analysis
                 )
