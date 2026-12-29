@@ -66,3 +66,25 @@ Decision update:
 - Mobile-VTON remains blocked for redistribution/use in a product by its CC BY-NC-SA 4.0 terms unless separate permission is obtained.
 - FASHN VTON v1.5 is the preferred permissive-license research candidate, but is still Python/GPU-oriented and not Android-ready.
 - No paid APIs or cloud inference have been added. The current 3D Android path remains the only verified on-device try-on implementation.
+
+## Source-level graph audit (verified against official inference.py and pipeline)
+
+A deeper read of the actual model-loading and denoising code confirms the concrete inference graph used by the VITON-HD entry point:
+
+1. Two CLIP tokenizers and two CLIP text encoders (`text_encoder`, `text_encoder_2`).
+2. A DINOv2 image encoder loaded from the checkpoint's `image_encoder` subfolder, with its image processor.
+3. The SD3.5-large VAE encoder (`vae`) used to encode both the person/conditioning image and the garment image.
+4. A separate custom decoder loaded from `vae_decoder/decoder.json` and `vae_decoder/decoder.pt`; it is not simply the stock VAE decoder.
+5. Two custom Diffusers UNets loaded independently: `denoiser_garment` and `denoiser` (try-on).
+6. A FlowMatch Euler scheduler, prompt/negative-prompt embedding assembly, IP-Adapter image conditioning, image preprocessing, latent initialization, and final decode/postprocessing.
+
+The pipeline's denoising loop calls the garment UNet to obtain garment features, then supplies those features to the try-on UNet for noise prediction, and advances the latent state through the scheduler on every inference step. The custom garment and try-on transformer blocks explicitly return/consume intermediate garment features. Consequently, the two UNets cannot be treated as unrelated export artifacts: their tensor shapes, feature ordering, attention implementations and execution sequence form part of the model contract.
+
+### Consequences for an Android export spike
+
+- The smallest meaningful first experiment is not to export the whole try-on pipeline. Export a bounded image encoder or VAE encoder first, with fixed representative inputs and numerical parity tests against PyTorch.
+- A successful encoder export proves only that component. It does not prove that either custom UNet, the custom decoder, scheduler, or complete try-on graph can run on Android.
+- The custom UNets contain extensive attention, residual, normalization, interpolation and model-specific block code. Operator coverage and memory must be measured from the actual exported graphs, not inferred from the presence of ONNX Runtime in the research environment.
+- The source-level graph audit is static inspection only. No checkpoint was downloaded, no model was executed, no ONNX/LiteRT export was produced, and no Android device benchmark was performed in this audit.
+
+This graph inventory supersedes any simplified component list: the official VITON-HD inference script loads two CLIP encoders, DINOv2, the VAE encoder, the custom VAE decoder, two custom UNets and the scheduler. The optional text-encoder paths visible in the generic pipeline class are not evidence that the VITON-HD entry point loads those additional encoders.
