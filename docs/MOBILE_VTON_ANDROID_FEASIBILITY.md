@@ -23,7 +23,7 @@ Findings:
 4. The official README links to a Hugging Face checkpoint. A public checkpoint mirror page reports approximately 3.76 GB; this is a download/storage consideration, not proof that the complete model is Android-deployable or that the mirror is the canonical release.
 5. The project page describes a 415M-parameter model and offline mobile execution. The CVPR supplementary material reports a full 1024x768 inference time of approximately 80 seconds on a Xiaomi 17 Pro Max with Snapdragon 8 Gen 5 / Hexagon NPU, using INT8. This is a paper-reported result on that specific high-end device, not a measured result on VIP X target phones.
 6. The official README states that both code and checkpoints are under CC BY-NC-SA 4.0. This is non-commercial and share-alike. Do not bundle or redistribute these assets in VIP X or use them commercially unless separate permission or a compatible license is obtained.
-7. The README refers to an `environment.yaml`, but fetching that path from the current official repository returned 404. Reproduction dependencies therefore need to be reconciled with the actual source tree before attempting a reproducible build.
+7. The README refers to `environment.yaml`, but the current Git tree stores the file under the literal path ` environment.yaml` (with a leading space). The file pins Python 3.10, PyTorch 2.0.1 with CUDA 11.8, CUDA-specific torchvision/torchaudio, and `onnxruntime-gpu`; this confirms a GPU/CUDA research environment, not an Android deployment. The README's documented `conda env create -f environment.yaml` command will not find the oddly named file unless the path is corrected.
 
 ## Free/offline policy for VIP X
 
