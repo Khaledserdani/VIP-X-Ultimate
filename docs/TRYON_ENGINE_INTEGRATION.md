@@ -250,3 +250,56 @@ This audit is based on repository source inspection and upstream FASHN source
 inspection. It is not a runtime inference test, Android device test, export,
 or performance measurement. The CI green runs validate the current app build
 and tests only; they do not validate FASHN execution.
+
+
+## FASHN preprocessing dependency boundary — source-confirmed 2026-12-29
+
+The upstream `TryOnPipeline.__call__` implementation was inspected directly.
+A production adapter cannot start at the current two-bitmap request and jump
+straight into `TryOnModel.forward`. The required preparation sequence is:
+
+1. Convert both inputs to RGB PIL images and apply the upstream aspect-preserving
+   pre-resize transform (fit within a square whose side is the model's maximum
+   input dimension; the default model shape is 864×576).
+2. Run DWPose on the person image and on a model-photo garment image. Upstream
+   DWPose receives BGR NumPy arrays. For a flat-lay garment photo, upstream
+   substitutes dummy garment keypoints instead of running garment pose.
+3. Render person and garment keypoints into separate grayscale pose maps.
+4. Run FashnHumanParser on both original pre-resized images.
+5. Resolve category-specific body-coverage labels, then create the
+   clothing-agnostic person image and processed garment image from parser
+   segmentation outputs. The segmentation-free option changes the person
+   masking path; flat-lay input changes the garment masking path.
+6. Resize and pad all four conditioning images to the model's 576×864
+   width/height target. Pose maps use nearest-neighbour-exact interpolation;
+   the clothing-agnostic person image uses the upstream memory-padding option.
+7. Convert HWC uint8 arrays to batched tensors, normalize pixel values to
+   [-1, 1], and cast conditioning images/pose maps to the selected inference
+   dtype. Category IDs are integer tensors (tops=1, bottoms=2, one-pieces=3).
+8. The sampler creates the initial noisy latent/image state `x` and timestep
+   values; these are not raw input bitmaps and must not be fabricated by the
+   Android UI. After sampling, the upstream pipeline unpads the generated
+   result before returning the output image.
+
+### Android implications
+
+- The existing MediaPipe live-camera landmarks are not automatically equivalent
+  to FASHN's DWPose keypoints or rendered pose maps. A conversion would require
+  a verified skeleton mapping, coordinate convention, confidence/visibility
+  handling and golden-image parity; until then, use the upstream DWPose path
+  for any feasibility prototype.
+- The current Gradle dependencies include MediaPipe Tasks Vision and LiteRT-LM,
+  but no FASHN-specific DWPose runtime, human parser, image preprocessing
+  implementation, MMDiT runtime, or model assets. The upstream pipeline expects
+  two DWPose ONNX checkpoint files plus its human-parser model in addition to
+  the MMDiT checkpoint. Their mobile execution, model licenses, size and
+  runtime compatibility are separate gates.
+- The upstream Python pipeline chooses FP32 by default and BF16 only when
+  CUDA reports support. That is not evidence that the Android target supports
+  BF16 or that an Android delegate can execute the graph efficiently.
+- Keep preprocessing as an explicit component boundary with its own tests.
+  Do not label a MediaPipe pose bitmap as a FASHN pose tensor unless the
+  upstream keypoint/rendering parity has been demonstrated.
+
+These are source-derived requirements, not a port or runtime implementation.
+No DWPose, parser or MMDiT model has been downloaded or run on Android.
