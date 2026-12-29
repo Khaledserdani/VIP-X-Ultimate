@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.weight
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -41,8 +40,7 @@ import androidx.core.content.ContextCompat
 import java.util.concurrent.Executors
 
 /**
- * User-started CameraX analysis. The exact same world-rig adapter, 3D scene
- * builder, cloth runtime and GLES preview are used by the screen-analysis path.
+ * User-started CameraX analysis for the optional in-app try-on feature.
  * Frames are processed in memory and discarded immediately.
  */
 @Composable
@@ -121,23 +119,23 @@ internal fun LiveCameraPanel(
             if (running && activity != null) {
                 Box(Modifier.fillMaxWidth().height(300.dp)) {
                     key(useFrontCamera) {
-                    CameraXLivePreview(
-                    activity = activity,
-                    lensFacing = if (useFrontCamera) CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK,
-                    modifier = Modifier.matchParentSize(),
-                    garmentColorHex = garmentColorHex,
-                    garmentStyle = garmentStyle,
-                    onStatus = { status = it },
-                    onDetection = { detected = it },
-                    onBodyAnalysis = onBodyAnalysis,
-                    onGeometry = { vertices, triangles, lining, outer, occluders ->
-                        meshVertices = vertices
-                        meshTriangles = triangles
-                        liningTriangles = lining
-                        outerTriangles = outer
-                        occluderTriangles = occluders
-                    }
-                    )
+                        CameraXLivePreview(
+                            activity = activity,
+                            lensFacing = if (useFrontCamera) CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK,
+                            modifier = Modifier.matchParentSize(),
+                            garmentColorHex = garmentColorHex,
+                            garmentStyle = garmentStyle,
+                            onStatus = { status = it },
+                            onDetection = { detected = it },
+                            onBodyAnalysis = onBodyAnalysis,
+                            onGeometry = { vertices, triangles, lining, outer, occluders ->
+                                meshVertices = vertices
+                                meshTriangles = triangles
+                                liningTriangles = lining
+                                outerTriangles = outer
+                                occluderTriangles = occluders
+                            }
+                        )
                     }
                     if (garmentEnabled && meshVertices != null && meshTriangles != null) {
                         Vipx3DPreview(
