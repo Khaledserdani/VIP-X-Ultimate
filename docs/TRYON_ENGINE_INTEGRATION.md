@@ -45,14 +45,26 @@ been installed or that a backend is already operational.
 
 ## Runtime and model constraints
 
-IDM-VTON's submitted setup is a Python/PyTorch/CUDA environment and its model
-weights are far too large to bundle into the Android APK. SDXL is also not a
-practical direct Android dependency in its standard form. The Android app should
-therefore use explicit, user-configured inference adapters (for example, a
-local-network workstation or an optional compatible endpoint) while keeping
-MediaPipe and the existing 3D path on-device. No paid endpoint or automatic
-paid fallback is introduced. A later Android-native model requires separate
-device, memory, thermal and quality validation.
+The product target is a phone-only, free, on-device engine. A PC, local
+network workstation, paid API or remote inference service is not an acceptable
+required dependency. IDM-VTON and standard SDXL remain research/reference
+backends only; their Python/CUDA deployment is not an Android implementation.
+
+Mobile-VTON is now the first Android deployment candidate because its paper
+reports on-device inference and its model is substantially smaller than common
+server VTON systems. However, the official repository still exposes Python
+inference scripts and CC BY-NC-SA 4.0 code/checkpoints, not a ready-made Android
+library. Before integration, the model graph, operators, precision, tokenizer /
+encoder assets, memory peak and runtime compatibility must be independently
+verified and its non-commercial/share-alike terms must be respected. Do not
+bundle its weights in VIP X or present it as an implemented backend yet.
+
+FASHN VTON 1.5 remains a secondary research candidate: the main project is
+Apache-2.0, but its current Python/PyTorch pipeline is not Android-native and
+the separate human-parser model has its own licensing conditions. No paid
+endpoint or automatic network fallback is permitted. The existing 3D renderer
+may remain as a clearly labelled preview fallback, never as a false claim of
+photorealistic generation.
 
 IDM-VTON's upstream license must be reviewed before redistribution or commercial
 deployment. Do not bundle its weights or redistribute its code without satisfying
@@ -82,3 +94,37 @@ the applicable license terms.
 - Security review confirms secrets are not in the APK or logs and no global
   security-header stripping was introduced.
 - Real-device APK testing is still required before claiming phone acceptance.
+
+
+## Shared application-wide engine entry point
+
+`SharedGarmentInference` is the process-scoped entry point added for
+camera, gallery images, video and consented screen capture. UI surfaces must not
+construct independent routers or own model lifetimes. The application-level
+composition root installs the available engine set once; individual screens
+submit inference requests and render returned frames. Screens must never close
+the process-wide router.
+
+The shared entry point currently wraps the existing router contract only. It
+does not create a photorealistic backend, download weights, or claim model
+availability. Until a real on-device adapter is implemented and registered,
+`availableBackends()` must remain empty and inference must return an
+explicit not-initialized/unavailable error. This prevents UI surfaces from
+mistaking the 3D preview for AI-generated try-on.
+
+## Shared integration sequence
+
+1. Implement and validate one Android-compatible on-device backend adapter.
+2. Register it once at the application composition root through
+   `SharedGarmentInference.install(...)`.
+3. Route gallery still-image requests through the shared entry point first.
+4. Reuse the same request/result contract for camera snapshots and selected
+   video frames; preserve the one-in-flight/latest-frame bounds.
+5. Add screen-capture requests only with Android's explicit user consent.
+6. Keep playback and media-library browsing independent of model lifecycle.
+7. Add tests proving every surface uses the same registered engine instance,
+   plus cancellation, bitmap ownership, memory-pressure and airplane-mode tests.
+
+No UI surface is considered integrated merely because it displays the shared
+engine status. Completion requires an actual generated image from the on-device
+model and successful offline execution after model acquisition.
