@@ -8,36 +8,20 @@ package com.vipx.ultimate
  * deliberately does not select a network service or silently fall back to 3D:
  * only explicitly installed on-device engines are eligible.
  *
- * The app process owns the installed router. Individual screens must never
+ * The app process owns the installed registry. Individual screens must never
  * call close(); they only submit requests and render returned frames.
  */
 internal object SharedGarmentInference {
-    private val lock = Any()
+    private val registry = GarmentInferenceRegistry()
 
-    @Volatile
-    private var router: GarmentInferenceRouter? = null
-
-    /**
-     * Installs the process-wide engine set from the application composition
-     * root exactly once. Re-installation is rejected to avoid closing a router
-     * while another screen is using it.
-     *
-     * An empty list is a valid "no backend configured" state, not fake success.
-     */
-    fun install(engines: List<GarmentInferenceEngine>) {
-        synchronized(lock) {
-            check(router == null) { "Shared garment inference is already installed" }
-            router = GarmentInferenceRouter(engines.toList())
-        }
-    }
+    /** Installs the process-wide engine set from the application composition root once. */
+    fun install(engines: List<GarmentInferenceEngine>) = registry.install(engines)
 
     /** True only after an application-level engine set has been installed. */
-    fun isConfigured(): Boolean = router != null
+    fun isConfigured(): Boolean = registry.isConfigured()
 
-    suspend fun availableBackends(): List<GarmentInferenceBackend> {
-        val current = router ?: return emptyList()
-        return current.availableBackends()
-    }
+    suspend fun availableBackends(): List<GarmentInferenceBackend> =
+        registry.availableBackends()
 
     /**
      * Shared inference entry point for all app surfaces.
@@ -47,20 +31,11 @@ internal object SharedGarmentInference {
     suspend fun infer(
         backend: GarmentInferenceBackend,
         request: GarmentInferenceRequest
-    ): GarmentInferenceResult {
-        val current = router
-            ?: throw IllegalStateException("محرك التجربة الواقعية لم يُهيأ في التطبيق بعد")
-        return current.infer(backend, request)
-    }
+    ): GarmentInferenceResult = registry.infer(backend, request)
 
     /**
-     * Called only by the process/application owner during final shutdown,
-     * never from an Activity or composable disposal callback.
+     * Terminal process-owner operation. Once closed, this registry cannot be
+     * reinstalled; Android Activity/composable disposal must never call it.
      */
-    fun close() {
-        synchronized(lock) {
-            router?.close()
-            router = null
-        }
-    }
+    fun close() = registry.close()
 }
