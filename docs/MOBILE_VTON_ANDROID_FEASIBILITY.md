@@ -88,3 +88,39 @@ The pipeline's denoising loop calls the garment UNet to obtain garment features,
 - The source-level graph audit is static inspection only. No checkpoint was downloaded, no model was executed, no ONNX/LiteRT export was produced, and no Android device benchmark was performed in this audit.
 
 This graph inventory supersedes any simplified component list: the official VITON-HD inference script loads two CLIP encoders, DINOv2, the VAE encoder, the custom VAE decoder, two custom UNets and the scheduler. The optional text-encoder paths visible in the generic pipeline class are not evidence that the VITON-HD entry point loads those additional encoders.
+
+## FASHN VTON v1.5: deeper model-graph comparison (official source audit)
+
+The official FASHN repository was inspected beyond its README, including `src/fashn_vton/pipeline.py` and `src/fashn_vton/tryon_mmdit.py`.
+
+Unlike Mobile-VTON's two-UNet + CLIP/DINO/VAE pipeline, FASHN's main garment synthesis stage is a single custom MMDiT `TryOnModel` checkpoint (`model.safetensors`). The pipeline still requires separate preprocessing models and image preparation:
+
+- DWPose ONNX models for person/garment pose estimation;
+- FASHN human-parser weights for semantic parsing;
+- clothing-agnostic and garment preprocessing, pose rendering, resize/pad and tensor normalization;
+- the main MMDiT try-on model and rectified-flow Euler sampling.
+
+The checked-in `TryOnModel` defaults to input shape 864×576, hidden size 1280, 10 attention heads, 8 double-stream blocks, 16 single-stream blocks, patch size 12, and a four-block patch mixer. Its attention calls PyTorch `scaled_dot_product_attention`; positional encoding uses RoPE and tensor reshaping/einsum operations. The pipeline defaults to 30 sampling timesteps. Its classifier-free-guidance helper duplicates tensor inputs along the batch dimension before the forward pass, which has a direct peak-memory implication.
+
+### Relative assessment
+
+FASHN is the better first *research candidate* for a bounded Android port than Mobile-VTON because its synthesis graph is one custom MMDiT model rather than two cooperating custom UNets plus multiple text/image encoders and a VAE pair. However, that is a relative architecture advantage only:
+
+- The published implementation remains Python/PyTorch, and the repository does not provide an Android Gradle module or a documented Android inference API.
+- The ONNX models in the repository are for DWPose, not the main MMDiT try-on checkpoint.
+- Exporting the MMDiT requires validating SDPA, RoPE, einsum, attention, patch mixing, dynamic tensor shapes, and the full sampling loop on the chosen Android runtime.
+- The pipeline's 864×576 working resolution, 1280 hidden width, 30 iterative model calls and CFG batch duplication require measured memory and thermal profiling. No safe Android performance estimate can be inferred from the source alone.
+- The human parser is a separate dependency with a separate NVIDIA Source Code License. The main Apache-2.0 repository license does not automatically relicense that dependency or model weights.
+
+### Recommended experiment order
+
+If a permitted, redistributable checkpoint and a suitable test environment become available, prioritize FASHN over Mobile-VTON for the first porting spike:
+
+1. Verify exact model and human-parser weight licenses and redistribution permissions.
+2. Run the official pipeline once on a known fixed pair of images and preserve the input/output tensors and preprocessing metadata as golden references.
+3. Export the main MMDiT as a fixed-shape graph, initially without pretending DWPose/parser are part of that export.
+4. Validate numerical parity for a single model forward pass, then validate the complete 30-step rectified-flow sampler.
+5. Separately validate DWPose and human-parser mobile execution, then the full preprocessing-to-output pipeline.
+6. Profile peak RAM with CFG enabled/disabled, latency, sustained thermal behavior and output quality on the actual target Android phone.
+
+This remains a source-only assessment. No FASHN weights were downloaded or executed, no export was produced, and no Android-device result exists. Do not register FASHN as an available app backend yet.
