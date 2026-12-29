@@ -21,6 +21,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -140,6 +141,13 @@ internal fun LiveCameraPanel(
                         )
                     }
                 }
+            }
+            if (running) {
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = Color(0xFF43E0C6),
+                    trackColor = Color(0xFF29435C)
+                )
             }
             Text(status, color = Color.White)
             if (detected) Text("تم رصد وضعية الجسم • اللباس مثبت فوق صورة الكاميرا ويتحرك مع الجسم", color = Color(0xFF43E0C6))
