@@ -9,27 +9,42 @@ import org.junit.Test
 
 class GarmentInferenceRegistryTest {
     @Test
-    fun emptyInstallationIsConfiguredButExposesNoBackend() = runBlocking {
+    fun emptyRegistryStaysUnconfiguredAndRejectsEmptyInstallation() = runBlocking {
         val registry = GarmentInferenceRegistry()
 
         assertFalse(registry.isConfigured())
         assertTrue(registry.availableBackends().isEmpty())
-
-        registry.install(emptyList())
-
-        assertTrue(registry.isConfigured())
-        assertTrue(registry.availableBackends().isEmpty())
+        assertThrows(IllegalArgumentException::class.java) {
+            registry.install(emptyList())
+        }
+        assertFalse(registry.isConfigured())
         registry.close()
     }
 
     @Test
     fun installationIsAcceptedOnlyOnce() {
         val registry = GarmentInferenceRegistry()
-        registry.install(emptyList())
+        registry.install(listOf(AvailabilityOnlyEngine()))
 
         assertThrows(IllegalStateException::class.java) {
-            registry.install(emptyList())
+            registry.install(listOf(AvailabilityOnlyEngine(GarmentInferenceBackend.IDM_VTON)))
         }
+        registry.close()
+    }
+
+    @Test
+    fun duplicateBackendRegistrationIsRejected() {
+        val registry = GarmentInferenceRegistry()
+
+        assertThrows(IllegalArgumentException::class.java) {
+            registry.install(
+                listOf(
+                    AvailabilityOnlyEngine(),
+                    AvailabilityOnlyEngine(available = false)
+                )
+            )
+        }
+        assertFalse(registry.isConfigured())
         registry.close()
     }
 
@@ -45,15 +60,18 @@ class GarmentInferenceRegistryTest {
         assertTrue(engine.closed)
         assertFalse(registry.isConfigured())
         assertThrows(IllegalStateException::class.java) {
-            registry.install(emptyList())
+            registry.install(listOf(AvailabilityOnlyEngine()))
         }
     }
 
     @Test
     fun reportsOnlyAvailableInstalledBackends() = runBlocking {
         val registry = GarmentInferenceRegistry()
-        val available = AvailabilityOnlyEngine(available = true)
-        val unavailable = AvailabilityOnlyEngine(available = false)
+        val available = AvailabilityOnlyEngine()
+        val unavailable = AvailabilityOnlyEngine(
+            backend = GarmentInferenceBackend.IDM_VTON,
+            available = false
+        )
         registry.install(listOf(available, unavailable))
 
         assertEquals(
@@ -64,9 +82,9 @@ class GarmentInferenceRegistryTest {
     }
 
     private class AvailabilityOnlyEngine(
+        override val backend: GarmentInferenceBackend = GarmentInferenceBackend.EXISTING_3D,
         private val available: Boolean = true
     ) : GarmentInferenceEngine {
-        override val backend = GarmentInferenceBackend.EXISTING_3D
         var closed = false
             private set
 
