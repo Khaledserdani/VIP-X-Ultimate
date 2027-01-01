@@ -42,8 +42,7 @@ internal interface GarmentInferenceEngine : AutoCloseable {
 
 internal enum class GarmentInferenceBackend {
     IDM_VTON,
-    STABLE_DIFFUSION_XL,
-    EXISTING_3D
+    STABLE_DIFFUSION_XL
 }
 
 internal data class GarmentInferenceRequest(
