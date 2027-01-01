@@ -122,3 +122,56 @@ category IDs, output tensors, and runtime/library versions. Only after that
 baseline exists should a fixed-shape export be attempted. Android integration
 remains blocked until export parity, sampler parity, mobile operator support,
 per-artifact licensing and target-device memory/thermal tests pass.
+
+## External native Android port review — 2027-01-01
+
+A separate community C++ port of FASHN VTON 1.5 was reviewed as a possible
+alternative to exporting the Python model directly:
+https://github.com/gargpratyush/fashn-vton-stable-diffusion-port
+
+This is useful new evidence, but it does **not** qualify as a VIP X Android
+backend or a production-ready mobile implementation:
+
+- The port implements the transformer and prepared-input sampler in native C++
+  using stable-diffusion.cpp/GGML. It is not an Android SDK or a ready-made
+  Kotlin/JNI integration.
+- Its README reports one completed native CPU generation on a Samsung S23
+  (8 GB RAM): one prepared cardigan image, 20 steps / 39 forwards, taking
+  24,099.465 seconds (6 h 41 min 39 s).
+- The same report records approximately 1.03 GiB peak sampled RSS, 640 MiB
+  peak sampled swap, 41.3 C maximum battery temperature and Android thermal
+  status MODERATE. These are observations from one powered run, not a general
+  device-safety or sustained-use guarantee.
+- Same-policy Android/x64 Q4_K final-float relative L2 was 0.008239485,
+  failing that project's unchanged 0.001 acceptance gate. The report explicitly
+  says the root cause remains unresolved.
+- The tested Android run used a diagnostic Q4_K policy. It does not establish
+  an accepted floating-point Android baseline, raw-photo preprocessing,
+  GPU/NPU acceleration, an APK, or live/video inference.
+
+The port's source code declares MIT, but that does not automatically license
+the FASHN model weights, preprocessing dependencies, parser weights, or
+photographic fixtures. Its own notices identify separate model and image
+rights; each artifact must be reviewed independently before redistribution.
+
+### VIP X decision
+
+Do not import this port, its quantized weights, or its runtime into the Android
+application at this stage. The measured single-image latency is incompatible
+with VIP X's interactive camera/live/video goal, and the reported strict
+numerical parity gate failed. It may remain a research reference for future
+native ARM optimization only.
+
+This finding does not change the product requirement: one shared, local
+Android try-on engine across supported app surfaces, with the existing 3D
+preview clearly distinguished from photorealistic synthesis. Keep the
+photorealistic backend list empty until an Android implementation passes
+numerical, quality, memory, thermal, offline, lifecycle, and licensing gates.
+
+Primary evidence:
+- Native port README and measured results:
+  https://github.com/gargpratyush/fashn-vton-stable-diffusion-port
+- Detailed Samsung S23 run report:
+  https://github.com/gargpratyush/fashn-vton-stable-diffusion-port/blob/main/reports/android-s23-q4k/README.md
+- Port Android feasibility plan:
+  https://github.com/gargpratyush/fashn-vton-stable-diffusion-port/blob/main/docs/fashn_android_plan.md
