@@ -29,7 +29,7 @@ class GarmentInferenceRegistryTest {
         registry.install(listOf(AvailabilityOnlyEngine()))
 
         assertThrows(IllegalStateException::class.java) {
-            registry.install(listOf(AvailabilityOnlyEngine(GarmentInferenceBackend.IDM_VTON)))
+            registry.install(listOf(AvailabilityOnlyEngine(GarmentInferenceBackend.STABLE_DIFFUSION_XL)))
         }
         registry.close()
     }
@@ -71,13 +71,13 @@ class GarmentInferenceRegistryTest {
         val registry = GarmentInferenceRegistry()
         val available = AvailabilityOnlyEngine()
         val unavailable = AvailabilityOnlyEngine(
-            backend = GarmentInferenceBackend.IDM_VTON,
+            backend = GarmentInferenceBackend.STABLE_DIFFUSION_XL,
             available = false
         )
         registry.install(listOf(available, unavailable))
 
         assertEquals(
-            listOf(GarmentInferenceBackend.EXISTING_3D),
+            listOf(GarmentInferenceBackend.IDM_VTON),
             registry.availableBackends()
         )
         registry.close()
@@ -133,7 +133,7 @@ class GarmentInferenceRegistryTest {
         )
         assertEquals(
             EngineAvailability.Unavailable("model files missing"),
-            failedRegistry.backendAvailability()[GarmentInferenceBackend.EXISTING_3D]
+            failedRegistry.backendAvailability()[GarmentInferenceBackend.IDM_VTON]
         )
         failedRegistry.close()
 
@@ -148,7 +148,7 @@ class GarmentInferenceRegistryTest {
     }
 
     private class AvailabilityOnlyEngine(
-        override val backend: GarmentInferenceBackend = GarmentInferenceBackend.EXISTING_3D,
+        override val backend: GarmentInferenceBackend = GarmentInferenceBackend.IDM_VTON,
         private val available: Boolean = true,
         private val availability: EngineAvailability? = null,
         private val failure: Exception? = null
