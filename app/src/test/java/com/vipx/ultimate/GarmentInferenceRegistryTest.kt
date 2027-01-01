@@ -1,5 +1,6 @@
 package com.vipx.ultimate
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -14,6 +15,7 @@ class GarmentInferenceRegistryTest {
 
         assertFalse(registry.isConfigured())
         assertTrue(registry.availableBackends().isEmpty())
+        assertTrue(registry.backendAvailability().isEmpty())
         assertThrows(IllegalArgumentException::class.java) {
             registry.install(emptyList())
         }
@@ -81,14 +83,87 @@ class GarmentInferenceRegistryTest {
         registry.close()
     }
 
+    @Test
+    fun licenseRestrictedEngineIsNotReportedAsAvailable() = runBlocking {
+        val registry = GarmentInferenceRegistry()
+        registry.install(
+            listOf(
+                AvailabilityOnlyEngine(
+                    backend = GarmentInferenceBackend.IDM_VTON,
+                    availability = EngineAvailability.LicenseRestricted(
+                        component = "fashn-human-parser",
+                        reason = "NVIDIA SegFormer license is restricted"
+                    )
+                )
+            )
+        )
+
+        assertTrue(registry.availableBackends().isEmpty())
+        registry.close()
+    }
+
+    @Test
+    fun backendAvailabilityExposesLicenseRestrictionReason() = runBlocking {
+        val registry = GarmentInferenceRegistry()
+        val restricted = EngineAvailability.LicenseRestricted(
+            component = "fashn-human-parser",
+            reason = "NVIDIA SegFormer license is restricted"
+        )
+        registry.install(
+            listOf(
+                AvailabilityOnlyEngine(
+                    backend = GarmentInferenceBackend.IDM_VTON,
+                    availability = restricted
+                )
+            )
+        )
+
+        assertEquals(
+            restricted,
+            registry.backendAvailability()[GarmentInferenceBackend.IDM_VTON]
+        )
+        registry.close()
+    }
+
+    @Test
+    fun availabilityFailureBecomesUnavailableButCancellationPropagates() = runBlocking {
+        val failedRegistry = GarmentInferenceRegistry()
+        failedRegistry.install(
+            listOf(AvailabilityOnlyEngine(failure = IllegalStateException("model files missing")))
+        )
+        assertEquals(
+            EngineAvailability.Unavailable("model files missing"),
+            failedRegistry.backendAvailability()[GarmentInferenceBackend.EXISTING_3D]
+        )
+        failedRegistry.close()
+
+        val cancelledRegistry = GarmentInferenceRegistry()
+        cancelledRegistry.install(
+            listOf(AvailabilityOnlyEngine(failure = CancellationException("cancelled")))
+        )
+        assertThrows(CancellationException::class.java) {
+            runBlocking { cancelledRegistry.availableBackends() }
+        }
+        cancelledRegistry.close()
+    }
+
     private class AvailabilityOnlyEngine(
         override val backend: GarmentInferenceBackend = GarmentInferenceBackend.EXISTING_3D,
-        private val available: Boolean = true
+        private val available: Boolean = true,
+        private val availability: EngineAvailability? = null,
+        private val failure: Exception? = null
     ) : GarmentInferenceEngine {
         var closed = false
             private set
 
-        override suspend fun isAvailable(): Boolean = available
+        override suspend fun availability(): EngineAvailability {
+            failure?.let { throw it }
+            return availability ?: if (available) {
+                EngineAvailability.Available
+            } else {
+                EngineAvailability.Unavailable("disabled in test")
+            }
+        }
 
         override suspend fun infer(
             request: GarmentInferenceRequest
