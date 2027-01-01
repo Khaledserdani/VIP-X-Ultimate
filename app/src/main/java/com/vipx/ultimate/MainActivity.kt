@@ -426,6 +426,8 @@ private fun VipBuilderScreen(){
                 )
             }
 
+            PhotorealisticTryOnStatusPanel()
+
             Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("المعالجة الذكية", color = Mint, fontWeight = FontWeight.Bold)
