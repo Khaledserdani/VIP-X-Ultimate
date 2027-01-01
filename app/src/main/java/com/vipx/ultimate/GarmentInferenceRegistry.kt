@@ -34,6 +34,12 @@ internal class GarmentInferenceRegistry : AutoCloseable {
         return current?.availableBackends() ?: emptyList()
     }
 
+    /** Returns a reason for each registered backend, including license blocks. */
+    suspend fun backendAvailability(): Map<GarmentInferenceBackend, EngineAvailability> {
+        val current = synchronized(lock) { router }
+        return current?.backendAvailability() ?: emptyMap()
+    }
+
     suspend fun infer(
         backend: GarmentInferenceBackend,
         request: GarmentInferenceRequest
