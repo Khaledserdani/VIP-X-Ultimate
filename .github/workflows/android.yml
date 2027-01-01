@@ -1,7 +1,7 @@
 name: Android CI
 on:
   push:
-    branches: [ "main", "final/vipx-ultimate-rebuild", "fix/app-picker-visible-list", "fix/vipx-free-ai-provider", "work/vipx-production-hardening", "work/vipx-offline-core", "feature/vipx-on-screen-body-analysis", "feature/vipx-live-tryon-controls" ]
+    branches: [ "main", "final/vipx-ultimate-rebuild", "fix/app-picker-visible-list", "fix/vipx-free-ai-provider", "work/vipx-production-hardening", "work/vipx-offline-core", "feature/vipx-on-screen-body-analysis", "feature/vipx-live-tryon-controls", "integration/vipx-idm-sdxl-mediapipe-media" ]
   pull_request:
     branches: [ "main", "work/vipx-production-hardening" ]
   workflow_dispatch:
@@ -69,7 +69,7 @@ jobs:
       - name: Upload test candidate (not production release)
         uses: actions/upload-artifact@v4
         with:
-          name: VIP-X-Ultimate-v2.3.3-candidate-debug
+          name: VIP-X-Ultimate-v2.7.0-integration-candidate-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
