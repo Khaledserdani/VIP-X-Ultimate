@@ -163,3 +163,56 @@ The 8 double-stream blocks perform image and garment attention in their two stre
 This token arithmetic is derived from the model's fixed default input and patch dimensions; it is not a measured RAM figure. A mobile runtime might use fused/memory-efficient attention rather than materializing the full attention matrix, but that capability and numerical parity must be verified on the target Android delegate. If unsupported, a naïve attention lowering could be prohibitively memory-heavy.
 
 The parser license was also checked against the parser repository's own README and LICENSE: it explicitly says the underlying fine-tuned SegFormer inherits NVIDIA's SegFormer Source Code License. This is a separate licensing condition from the main FASHN repository's Apache-2.0 license and must be cleared before bundling parser weights in a distributed APK.
+
+## Target-device correction and Mobile-VTON PoC decision — 2027-01-01
+
+The Android device currently associated with this development session reports model **RMX5020**, corresponding to Realme C75x with MediaTek Helio G81 Ultimate and Mali-G52 graphics. This is not the Xiaomi 17 Pro Max / Snapdragon 8 Gen 5 / Qualcomm Hexagon NPU used in the paper's ~80-second demonstration.
+
+This changes the practical interpretation of the published result:
+
+- The ~80-second result is a flagship-specific paper measurement, not a performance estimate for RMX5020.
+- Qualcomm Hexagon / QNN execution cannot be assumed or selected for this MediaTek device.
+- Treat CPU as the known fallback. GPU or vendor delegate support must be demonstrated for the exact graph and device; do not infer it from generic ONNX Runtime or LiteRT availability.
+- A successful offline benchmark on the Xiaomi flagship does not establish that the model will fit or run acceptably on this phone. Measure peak RSS/PSS, swap, cold/warm latency, thermal state, battery impact and repeated-run stability locally.
+- The first meaningful target, if the license gate is cleared, is one still image. Do not attempt camera-live or video inference with an 80-second image-generation pipeline.
+
+### Official repository deployment gap
+
+The official repository was rechecked at its current public main branch. It remains a Python/PyTorch/Diffusers research implementation: the README creates a Conda environment and launches Python inference scripts. The source loads two custom denoisers, DINOv2, two CLIP encoders/tokenizers, a VAE, a custom VAE decoder and a scheduler. The sample inference commands use 1024x768, 28 steps, BF16 and batch-oriented Accelerate settings.
+
+No ready-made Android app/module, Kotlin/JNI API, ONNX export, LiteRT package, QNN package or Android device harness is present in the official repository tree. Therefore an Android adapter is not a wrapper around an existing mobile library; it would require a substantial model-export/runtime port and component-by-component validation.
+
+The public Hugging Face checkpoint tree reports approximately 3.76 GB for the multi-component checkpoint directory. This is separate from the paper's 415M parameter count and must be included in storage/download planning.
+
+### License gate is a hard product decision
+
+The official Mobile-VTON README states that both code and checkpoints are under **CC BY-NC-SA 4.0**. Until a separate written permission/license is obtained, do not bundle, redistribute, or use these assets in a commercial VIP X release. If VIP X distribution is commercial or may become commercial, keep the candidate isolated and do not copy its code or weights into the shipping app. If use is strictly non-commercial, retain attribution and comply with ShareAlike and all third-party model/dataset obligations; obtain appropriate legal review before distribution.
+
+The repository API's missing SPDX license field does not override the explicit license statement in the upstream README or model card.
+
+### VIP X integration boundary
+
+The existing `GarmentInferenceEngine` / `SharedGarmentInference` seam remains suitable as a future adapter boundary, but the current `GarmentInferenceRequest` contains only person/garment bitmaps plus optional landmarks/mask. Mobile-VTON's official pipeline requires additional model-specific preprocessing, image encoding, prompt/text embeddings, garment conditioning, scheduler state and custom decoder handling. Do not map raw pose landmarks directly to the model's conditioning tensors or register a backend enum before that complete pipeline exists.
+
+If and only if licensing and export feasibility are cleared, the isolated PoC should:
+1. Pin the official source commit and exact checkpoint revision/hashes.
+2. Produce one deterministic golden output with the official pipeline and batch size 1.
+3. Export and validate each model component and its tensor contract; inspect attention/operator lowering rather than assuming whole-pipeline ONNX/LiteRT conversion.
+4. Compare each exported component and final output against the golden reference before quantization.
+5. Test the full local pipeline in airplane mode on RMX5020, including cancellation, lifecycle, memory, thermal and battery behavior.
+6. Only after passing those gates, add a real `MobileVtonGarmentInferenceEngine` implementation behind the shared process-scoped router. Keep image generation separate from live/video frame processing.
+
+### Updated status
+
+| Item | Status |
+|---|---|
+| Official Mobile-VTON repository and paper evidence | موجود |
+| CC BY-NC-SA 4.0 restriction | موجود |
+| RMX5020 / Helio G81 / Mali-G52 target mismatch identified | موجود |
+| Official Android runtime/export | غير موجود |
+| VIP X Mobile-VTON adapter | غير موجود |
+| RMX5020 performance benchmark | غير موجود |
+| Commercial-use permission | غير مثبت |
+| Shipping integration | ممنوع حتى اجتياز الترخيص والتنفيذ والاختبارات |
+
+**Decision:** Mobile-VTON remains a research-only candidate behind a license gate. The current 3D try-on path and the rest of VIP X remain unchanged. No claim of photorealistic AI try-on implementation is permitted.
